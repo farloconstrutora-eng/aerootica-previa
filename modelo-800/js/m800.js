@@ -23,13 +23,28 @@
   }
   function count() { return itens().reduce(function (s, i) { return s + i.q; }, 0); }
   function subtotal() { return itens().reduce(function (s, i) { return s + i.q * i.p.preco; }, 0); }
+  /* ---------- estoque (js/estoque.js) ---------- */
+  function est(id) { return A.estoque ? A.estoque.get(id) : 99; }
+  function noCarrinho(id) { for (var i = 0; i < cart.length; i++) if (cart[i].id === id) return cart[i].q; return 0; }
+  function avisoEstoque(n) { return n ? "Só temos " + n + " em estoque." : "Esgotado."; }
+  function waAviso(p) { return A.wa("Olá! Quero saber quando a peça " + p.nome + " voltar ao estoque da Aero Ótica."); }
+
+  /* põe no carrinho sem passar do estoque; devolve quantas unidades entraram */
   function add(id, q) {
     q = q || 1;
-    for (var i = 0; i < cart.length; i++) if (cart[i].id === id) { cart[i].q = Math.min(cart[i].q + q, 20); save(); return; }
-    cart.push({ id: id, q: q }); save();
+    var max = est(id), atual = noCarrinho(id);
+    if (atual >= max) { toast(avisoEstoque(max)); return 0; }
+    var novo = Math.min(atual + q, max);
+    if (atual) cart = cart.map(function (i) { return i.id === id ? { id: id, q: novo } : i; });
+    else cart.push({ id: id, q: novo });
+    save();
+    toast(novo < atual + q ? "Adicionado. " + avisoEstoque(max) : "Adicionado ao carrinho.");
+    return novo - atual;
   }
   function setQ(id, q) {
-    cart = cart.map(function (i) { return i.id === id ? { id: id, q: Math.max(1, Math.min(q, 20)) } : i; });
+    var max = est(id);
+    if (q > max) toast(avisoEstoque(max));
+    cart = cart.map(function (i) { return i.id === id ? { id: id, q: Math.max(1, Math.min(q, max || 1)) } : i; });
     save();
   }
   function remove(id) { cart = cart.filter(function (i) { return i.id !== id; }); save(); }
@@ -56,10 +71,11 @@
                 '<div class="qty" role="group" aria-label="Quantidade de ' + A.esc(i.p.nome) + '">' +
                   '<button type="button" data-q="-1" data-id="' + i.p.id + '" aria-label="Diminuir quantidade"' + (i.q <= 1 ? " disabled" : "") + ">" + A.icons.minus + "</button>" +
                   '<span aria-live="polite">' + i.q + "</span>" +
-                  '<button type="button" data-q="1" data-id="' + i.p.id + '" aria-label="Aumentar quantidade">' + A.icons.plus + "</button>" +
+                  '<button type="button" data-q="1" data-id="' + i.p.id + '" aria-label="Aumentar quantidade"' + (i.q >= est(i.p.id) ? ' aria-disabled="true" class="is-max"' : "") + ">" + A.icons.plus + "</button>" +
                 "</div>" +
                 '<button class="link link--quiet" type="button" data-remove="' + i.p.id + '">Remover</button>' +
               "</div>" +
+              (i.q >= est(i.p.id) ? '<p class="stock-warn" role="status">' + (est(i.p.id) ? avisoEstoque(est(i.p.id)) : "Esgotou. Remova este item.") + "</p>" : "") +
             "</div>" +
             '<p class="cart-item__total">' + A.fmt(i.q * i.p.preco) + "</p>" +
           "</li>";
@@ -91,18 +107,24 @@
 
   /* ---------- cartão de produto ---------- */
   function card(p) {
-    return '<li class="card">' +
+    var n = est(p.id), fora = n === 0;
+    return '<li class="card' + (fora ? " card--out" : "") + '">' +
       '<div class="card__media"><a href="produto.html?id=' + p.id + '" tabindex="-1" aria-hidden="true">' + A.img(p, 0, "(min-width: 900px) 24vw, 50vw") + "</a>" +
         (p.exemplo ? '<span class="tag-demo">Exemplo</span>' : "") +
+        (fora ? '<span class="stock-tag">Esgotado</span>' : "") +
       "</div>" +
       '<div class="card__body">' +
         '<p class="card__meta">' + A.cat(p) + " · " + A.linha(p) + "</p>" +
         '<h3 class="card__name"><a href="produto.html?id=' + p.id + '">' + A.esc(p.nome) + "</a></h3>" +
         '<p class="card__price">' + A.fmt(p.preco) + "</p>" +
+        (!fora && n <= A.estoque.ACABANDO ? '<p class="stock-few">' + (n === 1 ? "Última unidade" : "Últimas " + n + " unidades") + "</p>" : "") +
       "</div>" +
       '<div class="card__actions">' +
-        '<button class="btn" type="button" data-add="' + p.id + '">Adicionar ao carrinho</button>' +
-        '<a class="link link--quiet" href="produto.html?id=' + p.id + '">Ver detalhes</a>' +
+        (fora
+          ? '<button class="btn" type="button" disabled aria-disabled="true">Esgotado</button>' +
+            '<a class="link link--quiet" href="' + waAviso(p) + '" target="_blank" rel="noopener">Avise-me pelo WhatsApp</a>'
+          : '<button class="btn" type="button" data-add="' + p.id + '">Adicionar ao carrinho</button>' +
+            '<a class="link link--quiet" href="produto.html?id=' + p.id + '">Ver detalhes</a>') +
       "</div>" +
     "</li>";
   }
@@ -132,6 +154,9 @@
     if (!box) return;
     var id = new URLSearchParams(location.search).get("id");
     var p = A.produto(id) || A.produtos()[0];
+    pdpP = p;
+    var n = est(p.id), fora = n === 0;
+    pdpQ = Math.max(1, Math.min(pdpQ || 1, n || 1));
     document.title = p.nome + " | Aero Ótica";
     var thumbs = p.fotos.map(function (f, i) {
       return '<button type="button" class="pdp__thumb" data-photo="' + i + '" aria-label="Foto ' + (i + 1) + " de " + p.fotos.length + '" aria-pressed="' + (i === 0) + '">' + A.img(p, i, "96px") + "</button>";
@@ -147,17 +172,25 @@
       '<div class="pdp__info">' +
         '<p class="card__meta">' + A.cat(p) + " · " + A.linha(p) + "</p>" +
         '<h1 class="pdp__title">' + A.esc(p.nome) + "</h1>" +
-        '<p class="pdp__price">' + A.fmt(p.preco) + (p.exemplo ? ' <span class="tag-demo">Preço de exemplo</span>' : "") + "</p>" +
-        '<div class="pdp__buy">' +
-          '<div class="field"><span class="small" id="q-lbl">Quantidade</span>' +
-            '<div class="qty qty--lg" role="group" aria-labelledby="q-lbl">' +
-              '<button type="button" data-pq="-1" aria-label="Diminuir quantidade">' + A.icons.minus + "</button>" +
-              '<span data-pq-val aria-live="polite">1</span>' +
-              '<button type="button" data-pq="1" aria-label="Aumentar quantidade">' + A.icons.plus + "</button>" +
-            "</div></div>" +
-          '<button class="btn btn--block" type="button" data-pdp-add="' + p.id + '">Adicionar ao carrinho</button>' +
-          '<a class="btn btn--ghost btn--block" href="checkout.html" data-pdp-now="' + p.id + '">Comprar agora</a>' +
-        "</div>" +
+        '<p class="pdp__price">' + A.fmt(p.preco) + (p.exemplo ? ' <span class="tag-demo">Preço de exemplo</span>' : "") + (fora ? ' <span class="stock-tag stock-tag--inline">Esgotado</span>' : "") + "</p>" +
+        (fora
+          ? '<div class="pdp__buy">' +
+              '<p class="stock-out-msg">Esta peça esgotou. Fale com a gente e avisamos quando voltar.</p>' +
+              '<button class="btn btn--block" type="button" disabled aria-disabled="true">Esgotado</button>' +
+              '<a class="btn btn--ghost btn--block" href="' + waAviso(p) + '" target="_blank" rel="noopener">' + A.icons.wa + "Avise-me pelo WhatsApp</a>" +
+            "</div>"
+          : '<div class="pdp__buy">' +
+              '<div class="field"><span class="small" id="q-lbl">Quantidade</span>' +
+                '<div class="qty qty--lg" role="group" aria-labelledby="q-lbl">' +
+                  '<button type="button" data-pq="-1" aria-label="Diminuir quantidade">' + A.icons.minus + "</button>" +
+                  '<span data-pq-val aria-live="polite">' + pdpQ + "</span>" +
+                  '<button type="button" data-pq="1" aria-label="Aumentar quantidade">' + A.icons.plus + "</button>" +
+                "</div></div>" +
+              (n <= A.estoque.ACABANDO ? '<p class="stock-few">' + (n === 1 ? "Última unidade em estoque." : "Últimas " + n + " unidades em estoque.") + "</p>" : "") +
+              '<p class="stock-warn" data-pq-warn hidden></p>' +
+              '<button class="btn btn--block" type="button" data-pdp-add="' + p.id + '">Adicionar ao carrinho</button>' +
+              '<a class="btn btn--ghost btn--block" href="checkout.html" data-pdp-now="' + p.id + '">Comprar agora</a>' +
+            "</div>") +
         '<div class="pdp__about">' +
           "<h2>Sobre a peça</h2>" +
           "<p>" + A.esc(p.desc) + "</p>" +
@@ -169,10 +202,23 @@
           '<li>Dúvidas sobre trocas? Veja a página de <a href="trocas.html">entregas e trocas</a>.</li>' +
         "</ul>" +
       "</div>";
-    var q = 1, cur = 0;
+    var more = A.produtos().filter(function (x) { return x.id !== p.id && x.categoria === p.categoria; }).slice(0, 4);
+    document.querySelector("[data-more]").innerHTML = more.map(card).join("");
+    document.querySelector("[data-more-wrap]").hidden = false;
+    if (box.__bound) return;
+    box.__bound = true;
+    var cur = 0;
     box.addEventListener("click", function (e) {
+      var p = pdpP, q = pdpQ;
       var b = e.target.closest("[data-pq]");
-      if (b) { q = Math.max(1, Math.min(20, q + +b.getAttribute("data-pq"))); box.querySelector("[data-pq-val]").textContent = q; return; }
+      if (b) {
+        var max = est(p.id), want = q + +b.getAttribute("data-pq");
+        pdpQ = Math.max(1, Math.min(want, max));
+        box.querySelector("[data-pq-val]").textContent = pdpQ;
+        var w = box.querySelector("[data-pq-warn]");
+        w.hidden = want <= max; w.textContent = avisoEstoque(max);
+        return;
+      }
       var t = e.target.closest("[data-photo]");
       if (t) {
         cur = +t.getAttribute("data-photo");
@@ -181,13 +227,12 @@
         return;
       }
       if (e.target.closest("[data-pdp-zoom]")) { A.zoom(p, cur); return; }
-      if (e.target.closest("[data-pdp-add]")) { add(p.id, q); toast("Adicionado ao carrinho."); return; }
-      if (e.target.closest("[data-pdp-now]")) { add(p.id, q); }
+      if (e.target.closest("[data-pdp-add]")) { add(p.id, q); return; }
+      var now = e.target.closest("[data-pdp-now]");
+      if (now) { if (!add(p.id, q) && !noCarrinho(p.id)) e.preventDefault(); }
     });
-    var more = A.produtos().filter(function (x) { return x.id !== p.id && x.categoria === p.categoria; }).slice(0, 4);
-    document.querySelector("[data-more]").innerHTML = more.map(card).join("");
-    document.querySelector("[data-more-wrap]").hidden = false;
   }
+  var pdpP = null, pdpQ = 1;
 
   /* ---------- checkout ---------- */
   var frete = { status: "sem", valor: null }; /* sem | gratis | calcular */
@@ -483,6 +528,8 @@
 
   function concluir(o) {
     clearInterval(pixTimer);
+    /* baixa o estoque de cada item: movimentação "venda online" */
+    if (A.estoque) o.itens.forEach(function (i) { A.estoque.baixar(i.id, i.q, "venda online", o.id); });
     guardarPedido(o);
     var ok = document.querySelector('[data-co-view="ok"]');
     ok.querySelector("[data-ok-num]").textContent = "Pedido nº " + o.id;
@@ -501,7 +548,33 @@
     ok.querySelector("[data-ok-title]").focus();
   }
 
+  /* Confere o carrinho com o estoque atual: tira o que esgotou e ajusta o que passou do limite.
+     Devolve a lista de avisos (vazia = tudo certo). */
+  function conferirEstoque() {
+    if (A.estoque) A.estoque.recarregar();
+    var avisos = [], novo = [];
+    cart.forEach(function (i) {
+      var p = A.produto(i.id), n = est(i.id);
+      if (!p) return;
+      if (n === 0) { avisos.push(p.nome + " esgotou e saiu do carrinho."); return; }
+      if (i.q > n) { avisos.push(p.nome + ": só temos " + n + " em estoque. Ajustamos a quantidade."); novo.push({ id: i.id, q: n }); return; }
+      novo.push(i);
+    });
+    if (avisos.length) { cart = novo; save(); }
+    var box = document.querySelector("[data-stock-alert]");
+    if (box) {
+      box.hidden = !avisos.length;
+      box.innerHTML = avisos.length ? "<strong>O estoque mudou enquanto você comprava.</strong><br>" + avisos.map(A.esc).join("<br>") + (cart.length ? "<br>Confira o resumo e continue." : "") : "";
+    }
+    return avisos;
+  }
+
   function confirmar(f) {
+    if (conferirEstoque().length) {
+      var box = document.querySelector("[data-stock-alert]");
+      if (box) { box.setAttribute("tabindex", "-1"); box.focus(); }
+      return;
+    }
     var o = montarPedido(f);
     if (o.metodo === "Pix") showPix(o); else concluir(o);
   }
@@ -510,7 +583,13 @@
     var v = document.querySelector('[data-co-view="pix"]');
     if (!v) return;
     v.addEventListener("click", function (e) {
-      if (e.target.closest("[data-pix-paid]")) { concluir(v.pedido); return; }
+      if (e.target.closest("[data-pix-paid]")) {
+        /* o estoque pode ter mudado enquanto o Pix estava aberto */
+        if (A.estoque) A.estoque.recarregar();
+        var falta = v.pedido.itens.some(function (i) { return est(i.id) < i.q; });
+        if (falta) { clearInterval(pixTimer); showView("form"); conferirEstoque(); var bx = document.querySelector("[data-stock-alert]"); if (bx) { bx.setAttribute("tabindex", "-1"); bx.focus(); } return; }
+        concluir(v.pedido); return;
+      }
       if (e.target.closest("[data-pix-back]")) { clearInterval(pixTimer); showView("form"); return; }
       if (e.target.closest("[data-pix-copy]")) {
         var i = v.querySelector("[data-pix-code]");
@@ -533,7 +612,7 @@
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-cart-open]")) { openCart(); return; }
       var a = e.target.closest("[data-add]");
-      if (a) { add(a.getAttribute("data-add"), 1); toast("Adicionado ao carrinho."); return; }
+      if (a) { add(a.getAttribute("data-add"), 1); return; }
       var q = e.target.closest("[data-q]");
       if (q) { var it = cart.filter(function (i) { return i.id === q.getAttribute("data-id"); })[0]; if (it) setQ(it.id, it.q + +q.getAttribute("data-q")); var again = document.querySelector('[data-q="' + q.getAttribute("data-q") + '"][data-id="' + q.getAttribute("data-id") + '"]'); if (again && !again.disabled) again.focus(); return; }
       var r = e.target.closest("[data-remove]");
@@ -549,6 +628,10 @@
         renderShop();
       }
     });
-    window.addEventListener("storage", function (e) { if (e.key === KEY) { cart = load(); paint(); } });
+    window.addEventListener("storage", function (e) {
+      if (e.key === KEY) { cart = load(); paint(); }
+      if (A.estoque && (e.key === A.estoque.KEY || e.key === null)) { A.estoque.recarregar(); renderShop(); renderPdp(); paint(); }
+    });
+    if (document.getElementById("co-form")) conferirEstoque();
   });
 })();

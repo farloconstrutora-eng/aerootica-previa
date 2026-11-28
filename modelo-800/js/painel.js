@@ -150,8 +150,140 @@
     }).join("");
   }
 
+
+  /* ---------- aba Estoque (dados em js/estoque.js) ---------- */
+  var FE = { f: "", q: "" };
+  var FILTROS_EST = [
+    { id: "", nome: "Todos" },
+    { id: "com", nome: "Em estoque" },
+    { id: "acabando", nome: "Acabando" },
+    { id: "esgotado", nome: "Esgotado" }
+  ];
+  var TIPO = { "venda online": "Venda online", "venda na loja": "Venda na loja", "ajuste": "Ajuste" };
+  function soDigitos(v, max) { var d = A.digits(v).slice(0, 3).replace(/^0+(?=\d)/, ""); return max != null && d !== "" ? String(Math.min(+d, max)) : d; }
+  function seloEst(n) {
+    return n === 0 ? '<span class="stock-tag stock-tag--inline">Esgotado</span>' : n <= A.estoque.ACABANDO ? '<span class="stock-low">Acabando</span>' : "";
+  }
+  function movTxt(m) {
+    return '<li><span>' + compraTxt(m.data) + ", " + hora(m.data) + '</span><span>' + (TIPO[m.tipo] || m.tipo) + (m.ref ? " · pedido nº " + A.esc(m.ref) : "") + '</span><span class="mv__q">' + (m.q > 0 ? "+" : "") + m.q + '</span><span class="mv__s">saldo ' + m.saldo + "</span></li>";
+  }
+  function linhaEst(p) {
+    var n = A.estoque.get(p.id), mv = A.estoque.movs(p.id);
+    return '<li class="srow' + (n === 0 ? " srow--out" : n <= A.estoque.ACABANDO ? " srow--low" : "") + '" data-srow="' + p.id + '">' +
+      '<span class="srow__img">' + A.img(p, 0, "56px") + "</span>" +
+      '<div class="srow__info"><p class="srow__name">' + A.esc(p.nome) + " " + seloEst(n) + '</p><p class="srow__meta">' + A.cat(p) + " · " + A.linha(p) + " · " + A.fmt(p.preco) + "</p></div>" +
+      '<div class="srow__qty"><label class="srow__l" for="q-' + p.id + '">Em estoque</label>' +
+        '<div class="qty qty--input">' +
+          '<button type="button" data-st-step="-1" data-id="' + p.id + '" aria-label="Tirar 1 de ' + A.esc(p.nome) + '"' + (n === 0 ? " disabled" : "") + ">" + A.icons.minus + "</button>" +
+          '<input id="q-' + p.id + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="' + n + '" data-st-qty="' + p.id + '" aria-describedby="m-' + p.id + '">' +
+          '<button type="button" data-st-step="1" data-id="' + p.id + '" aria-label="Pôr mais 1 de ' + A.esc(p.nome) + '"' + (n >= A.estoque.MAX ? " disabled" : "") + ">" + A.icons.plus + "</button>" +
+        "</div></div>" +
+      '<div class="srow__sale"><label class="srow__l" for="v-' + p.id + '">Venda na loja</label>' +
+        '<div class="srow__salebox"><input id="v-' + p.id + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="1" data-st-sale-q="' + p.id + '" aria-label="Quantas unidades vendidas na loja" aria-describedby="m-' + p.id + '"' + (n === 0 ? " disabled" : "") + ">" +
+        '<button class="btn btn--sm" type="button" data-st-sale="' + p.id + '"' + (n === 0 ? " disabled" : "") + ">Registrar venda na loja física</button></div></div>" +
+      '<p class="srow__msg" id="m-' + p.id + '" role="status"></p>' +
+      '<details class="srow__mv"><summary>Movimentações (' + mv.length + ")</summary>" +
+        (mv.length ? '<ul class="mv">' + mv.slice(0, 10).map(movTxt).join("") + "</ul>" : '<p class="muted small">Nenhuma movimentação ainda.</p>') +
+      "</details>" +
+    "</li>";
+  }
+  function renderEstoque() {
+    A.estoque.recarregar();
+    var ps = A.produtos();
+    var conta = { com: 0, acabando: 0, esgotado: 0, unidades: 0 };
+    ps.forEach(function (p) { var n = A.estoque.get(p.id); conta.unidades += n; if (n === 0) conta.esgotado++; else { conta.com++; if (n <= A.estoque.ACABANDO) conta.acabando++; } });
+    document.querySelector("[data-stock-stats]").innerHTML =
+      '<li class="stat"><span class="stat__n">' + ps.length + '</span><span class="stat__l">Produtos</span></li>' +
+      '<li class="stat"><span class="stat__n">' + conta.com + '</span><span class="stat__l">Em estoque</span></li>' +
+      '<li class="stat stat--late"><span class="stat__n">' + conta.acabando + '</span><span class="stat__l">Acabando (até 2)</span></li>' +
+      '<li class="stat stat--late"><span class="stat__n">' + conta.esgotado + '</span><span class="stat__l">Esgotado</span></li>' +
+      '<li class="stat"><span class="stat__n">' + conta.unidades + '</span><span class="stat__l">Unidades</span></li>';
+    document.querySelector("[data-stock-filter]").innerHTML = FILTROS_EST.map(function (f) {
+      return '<button class="chip" type="button" data-st-f="' + f.id + '" aria-pressed="' + (FE.f === f.id) + '">' + f.nome + "</button>";
+    }).join("");
+    var q = sem(FE.q.trim());
+    var l = ps.filter(function (p) {
+      var n = A.estoque.get(p.id);
+      if (FE.f === "com" && n === 0) return false;
+      if (FE.f === "acabando" && !(n > 0 && n <= A.estoque.ACABANDO)) return false;
+      if (FE.f === "esgotado" && n !== 0) return false;
+      if (q && sem(p.nome + " " + A.cat(p) + " " + A.linha(p)).indexOf(q) < 0) return false;
+      return true;
+    });
+    document.querySelector("[data-stock-count]").textContent = l.length + (l.length === 1 ? " produto" : " produtos");
+    document.querySelector("[data-stock-list]").innerHTML = l.length ? l.map(linhaEst).join("") : '<li class="empty">Nenhum produto com esses filtros.</li>';
+  }
+  /* atualiza uma linha só e devolve o foco ao mesmo controle */
+  function atualizaLinha(id, foco, msg) {
+    var li = document.querySelector('[data-srow="' + id + '"]');
+    var aberto = li && li.querySelector("details").open;
+    renderEstoque();
+    li = document.querySelector('[data-srow="' + id + '"]');
+    if (!li) return;
+    if (aberto) li.querySelector("details").open = true;
+    if (msg) li.querySelector(".srow__msg").textContent = msg;
+    var el = foco && li.querySelector(foco);
+    if (el && !el.disabled) el.focus();
+    else { var i = li.querySelector("[data-st-qty]"); if (i) i.focus(); }
+  }
+  function ajustar(id, n, foco) {
+    var antes = A.estoque.get(id);
+    var novo = A.estoque.set(id, n, "ajuste");
+    atualizaLinha(id, foco, novo === antes ? "" : "Estoque ajustado: " + antes + " → " + novo + ".");
+  }
+  function vendaLoja(id) {
+    var li = document.querySelector('[data-srow="' + id + '"]');
+    var inp = li.querySelector("[data-st-sale-q]");
+    var q = +A.digits(inp.value) || 0, n = A.estoque.get(id);
+    var msg = li.querySelector(".srow__msg");
+    if (q < 1) { msg.textContent = "Informe quantas unidades foram vendidas (1 ou mais)."; inp.focus(); return; }
+    if (q > n) { msg.textContent = "Só há " + n + " em estoque. Ajuste a quantidade."; inp.focus(); return; }
+    A.estoque.baixar(id, q, "venda na loja");
+    atualizaLinha(id, "[data-st-sale]", "Venda na loja registrada: −" + q + ". Agora: " + A.estoque.get(id) + ".");
+  }
+  function estoqueEventos() {
+    var box = document.querySelector("[data-stock-wrap]");
+    box.addEventListener("click", function (e) {
+      var f = e.target.closest("[data-st-f]");
+      if (f) { FE.f = f.getAttribute("data-st-f"); renderEstoque(); return; }
+      var st = e.target.closest("[data-st-step]");
+      if (st) { var id = st.getAttribute("data-id"); ajustar(id, A.estoque.get(id) + +st.getAttribute("data-st-step"), '[data-st-step="' + st.getAttribute("data-st-step") + '"]'); return; }
+      var sv = e.target.closest("[data-st-sale]");
+      if (sv) vendaLoja(sv.getAttribute("data-st-sale"));
+    });
+    /* máscara: só inteiros de 0 a 999 */
+    box.addEventListener("input", function (e) {
+      var t = e.target;
+      if (t.matches("[data-st-qty]")) { var v = soDigitos(t.value, A.estoque.MAX); if (v !== t.value) t.value = v; }
+      if (t.matches("[data-st-sale-q]")) { var w = soDigitos(t.value, A.estoque.MAX); if (w === "0") w = "1"; if (w !== t.value) t.value = w; }
+      if (t.matches("[data-stock-search]")) { FE.q = t.value; renderEstoque(); document.querySelector("[data-stock-search]").focus(); }
+    });
+    box.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      if (e.target.matches("[data-st-qty]")) { e.preventDefault(); e.target.blur(); }
+      if (e.target.matches("[data-st-sale-q]")) { e.preventDefault(); vendaLoja(e.target.getAttribute("data-st-sale-q")); }
+    });
+    box.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t.matches("[data-st-qty]")) return;
+      var id = t.getAttribute("data-st-qty");
+      if (t.value === "") { t.value = A.estoque.get(id); return; }
+      ajustar(id, +t.value, null);
+    });
+  }
+
   /* ---------- telas ---------- */
   function render() {
+    var est = aba === "estoque";
+    document.querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === aba ? "true" : "false"); });
+    document.querySelector("[data-orders-wrap]").hidden = est;
+    document.querySelector("[data-stock-wrap]").hidden = !est;
+    document.querySelector("[data-stats]").hidden = est;
+    if (est) {
+      document.querySelector("[data-tab-help]").textContent = "Quantas peças tem de cada produto. Quando chega a zero, a loja mostra \"Esgotado\" e não deixa comprar.";
+      renderEstoque();
+      return;
+    }
     var all = pedidos();
     var stats = document.querySelector("[data-stats]");
     var atrasados = all.filter(function (o) { return o.sit === "atrasado"; }).length;
@@ -296,6 +428,7 @@
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-logout]")) { entrar(false); return; }
       if (e.target.closest("[data-export]")) { exportar(); return; }
+      if (e.target.closest("[data-stock-reset]")) { A.estoque.restaurar(); render(); return; }
       if (e.target.closest("[data-reset]")) {
         try { localStorage.removeItem(KEY_PEDIDOS); localStorage.removeItem(KEY_STATUS); } catch (err) { /* ok */ }
         render(); return;
@@ -318,13 +451,22 @@
         render();
       }
     });
+    estoqueEventos();
+    /* a loja (outra aba) vendeu ou mudou algo: atualiza, se ninguém estiver digitando aqui */
+    window.addEventListener("storage", function (e) {
+      if (document.querySelector('[data-view="dash"]').hidden) return;
+      var a = document.activeElement;
+      if (a && a.matches && a.matches("input")) return;
+      if (e.key === null || e.key === A.estoque.KEY || e.key === A.estoque.KEY_MOVS || e.key === KEY_PEDIDOS || e.key === KEY_STATUS) { A.estoque.recarregar(); render(); }
+    });
     document.querySelector("[data-date-de]").addEventListener("change", function (e) { F[aba].de = e.target.value; render(); });
     document.querySelector("[data-date-ate]").addEventListener("change", function (e) { F[aba].ate = e.target.value; render(); });
     document.querySelector("[data-search]").addEventListener("input", function (e) { F[aba].q = e.target.value; render(); });
     document.addEventListener("keydown", function (e) {
       var tb = e.target.closest && e.target.closest("[data-tab]");
       if (!tb || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
-      aba = aba === "inicio" ? "historico" : "inicio"; render();
+      var ord = ["inicio", "historico", "estoque"], ix = ord.indexOf(aba);
+      aba = ord[(ix + (e.key === "ArrowRight" ? 1 : 2)) % 3]; render();
       document.querySelector('[data-tab="' + aba + '"]').focus();
     });
     var rt;

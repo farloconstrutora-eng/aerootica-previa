@@ -69,6 +69,7 @@
           <div class="dash__actions">
             <button class="btn btn--ghost" type="button" data-export>Exportar clientes (CSV)</button>
             <button class="link link--quiet" type="button" data-reset>Limpar pedidos da demonstração</button>
+            <button class="link link--quiet" type="button" data-stock-reset>Restaurar estoque de exemplo</button>
           </div>
         </div>
         <ul class="stats" data-stats></ul>
@@ -76,9 +77,11 @@
         <div class="ptabs" role="tablist" aria-label="Visão do painel">
           <button class="ptab" type="button" role="tab" id="tab-inicio" aria-controls="painel-lista" aria-selected="true" data-tab="inicio">Início</button>
           <button class="ptab" type="button" role="tab" id="tab-historico" aria-controls="painel-lista" aria-selected="false" data-tab="historico">Histórico</button>
+          <button class="ptab" type="button" role="tab" id="tab-estoque" aria-controls="painel-estoque" aria-selected="false" data-tab="estoque">Estoque</button>
         </div>
         <p class="ptab-help" data-tab-help></p>
 
+        <div data-orders-wrap>
         <div class="pfilters">
           <div class="pfilter">
             <span class="pfilter__l" id="f-sit">Situação</span>
@@ -101,6 +104,23 @@
 
         <p class="result-count" data-count aria-live="polite"></p>
         <div id="painel-lista" role="tabpanel" aria-labelledby="tab-inicio" data-orders></div>
+        </div>
+
+        <!-- Estoque da DEMONSTRAÇÃO: fica no localStorage, compartilhado com a loja. -->
+        <section id="painel-estoque" role="tabpanel" aria-labelledby="tab-estoque" data-stock-wrap hidden>
+          <ul class="stats stats--stock" data-stock-stats></ul>
+          <div class="pfilters">
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-est">Estoque</span>
+              <div class="tabs" role="group" aria-labelledby="f-est" data-stock-filter></div>
+            </div>
+            <div class="pfilter pfilter--row">
+              <label class="psearch"><span class="pfilter__l">Buscar produto</span><input type="search" placeholder="Nome do produto" data-stock-search autocomplete="off"></label>
+            </div>
+          </div>
+          <p class="result-count" data-stock-count aria-live="polite"></p>
+          <ul class="stock-list" data-stock-list></ul>
+        </section>
       </div>
     </section>
   </main>
@@ -118,6 +138,8 @@
 
   <script src="../data/produtos.js"></script>
   <script src="../assets/js/aero.js"></script>
+  <script src="../data/estoque-exemplo.js"></script>
+  <script src="js/estoque.js"></script>
   <script src="js/painel.js"></script>
 </body>
 </html>
