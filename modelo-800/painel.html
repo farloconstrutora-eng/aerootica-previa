@@ -2,6 +2,8 @@
 <html lang="pt-BR" data-base="../">
 <head>
   <meta charset="utf-8">
+  <!-- Tema de cores (Clássico, Dourado clean, Site atual): aplicado antes da pintura, sem piscar -->
+  <script>(function(){var d=document.documentElement;d.className+=" js";try{var t=localStorage.getItem("aero-tema");if(t==="dourado"||t==="atual")d.setAttribute("data-theme",t)}catch(e){}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Painel da loja | Aero Ótica</title>
   <meta name="description" content="Painel de pedidos da Aero Ótica (demonstração).">
@@ -26,9 +28,14 @@
     <div class="wrap site-header__in">
       <a class="brand" href="index.html" aria-label="Aero Ótica, voltar à loja">Aero Ótica</a>
       <div class="header-actions">
+        <div class="themes" role="group" aria-label="Tema de cores">
+          <button class="theme-dot" type="button" data-theme-set="classico" aria-label="Tema Clássico" title="Clássico" aria-pressed="false"><span style="--s1:#ffffff;--s2:#111112"></span></button>
+          <button class="theme-dot" type="button" data-theme-set="dourado" aria-label="Tema Dourado clean" title="Dourado clean" aria-pressed="false"><span style="--s1:#faf8f4;--s2:#c8ab74"></span></button>
+          <button class="theme-dot" type="button" data-theme-set="atual" aria-label="Tema Site atual" title="Site atual" aria-pressed="false"><span style="--s1:#1a1a1a;--s2:#c5a267"></span></button>
+        </div>
         <span class="tag-demo admin-badge">Painel · demonstração</span>
-        <a class="btn btn--sm btn--ghost" href="index.html">Ver a loja</a>
-        <button class="btn btn--sm btn--light" type="button" data-logout hidden>Sair</button>
+        <a class="btn btn--sm btn--ghost admin-shop" href="index.html" aria-label="Ver a loja"><span class="hide-sm">Ver a loja</span><span class="show-sm" aria-hidden="true">Loja</span></a>
+        <button class="btn btn--sm btn--light admin-out" type="button" data-logout hidden>Sair</button>
       </div>
     </div>
   </header>
@@ -57,7 +64,7 @@
           <div>
             <p class="eyebrow">Painel da loja</p>
             <h1 id="dash-title" class="title">Pedidos</h1>
-            <p class="demo-note">Pedidos de exemplo, com nomes e endereços fictícios. O pedido feito agora na loja aparece no topo.</p>
+            <p class="demo-note">Pedidos de exemplo, com nomes e endereços fictícios. O pedido feito agora na loja entra com a etiqueta "Novo".</p>
           </div>
           <div class="dash__actions">
             <button class="btn btn--ghost" type="button" data-export>Exportar clientes (CSV)</button>
@@ -65,9 +72,35 @@
           </div>
         </div>
         <ul class="stats" data-stats></ul>
-        <div class="tabs" role="group" aria-label="Filtrar por status" data-status-filter></div>
+
+        <div class="ptabs" role="tablist" aria-label="Visão do painel">
+          <button class="ptab" type="button" role="tab" id="tab-inicio" aria-controls="painel-lista" aria-selected="true" data-tab="inicio">Início</button>
+          <button class="ptab" type="button" role="tab" id="tab-historico" aria-controls="painel-lista" aria-selected="false" data-tab="historico">Histórico</button>
+        </div>
+        <p class="ptab-help" data-tab-help></p>
+
+        <div class="pfilters">
+          <div class="pfilter">
+            <span class="pfilter__l" id="f-sit">Situação</span>
+            <div class="tabs" role="group" aria-labelledby="f-sit" data-sit-filter></div>
+          </div>
+          <div class="pfilter">
+            <span class="pfilter__l" id="f-st">Status</span>
+            <div class="tabs" role="group" aria-labelledby="f-st" data-status-filter></div>
+          </div>
+          <div class="pfilter pfilter--row">
+            <fieldset class="pdates">
+              <legend class="pfilter__l" data-date-label>Prazo de entrega</legend>
+              <label class="pdate"><span>De</span><input type="date" data-date-de></label>
+              <label class="pdate"><span>Até</span><input type="date" data-date-ate></label>
+            </fieldset>
+            <label class="psearch" data-search-wrap hidden><span class="pfilter__l">Buscar</span><input type="search" placeholder="Nome, telefone, item, nº do pedido ou endereço" data-search autocomplete="off"></label>
+            <button class="link link--quiet" type="button" data-clear-filters>Limpar filtros</button>
+          </div>
+        </div>
+
         <p class="result-count" data-count aria-live="polite"></p>
-        <div class="orders" data-orders></div>
+        <div id="painel-lista" role="tabpanel" aria-labelledby="tab-inicio" data-orders></div>
       </div>
     </section>
   </main>

@@ -201,6 +201,8 @@
     var s = subtotal();
     document.querySelector("[data-sum-subtotal]").textContent = A.fmt(s);
     var fr = frete.status === "gratis" ? "Grátis" : frete.status === "calcular" ? "A calcular" : "Informe o CEP";
+    var pr = previsao(), prRow = document.querySelector("[data-sum-prazo-row]");
+    if (prRow) { prRow.hidden = !pr; if (pr) document.querySelector("[data-sum-prazo]").textContent = ddmm(pr); }
     document.querySelector("[data-sum-frete]").textContent = fr;
     document.querySelector("[data-sum-total]").textContent = A.fmt(s) + (frete.status === "calcular" ? " + frete" : "");
     var views = document.querySelectorAll("[data-co-view]");
@@ -208,6 +210,20 @@
       document.querySelector('[data-co-view="form"]').hidden = true;
       document.querySelector('[data-co-view="empty"]').hidden = false;
     }
+  }
+
+  /* PROVISÓRIO: previsão de entrega por dias úteis (seg. a sex., sem feriados).
+     Goiânia e região = 2 dias úteis; fora = 7 dias úteis. A loja confirma a regra real. */
+  var PRAZO_DIAS = { gratis: 2, calcular: 7 };
+  function somaDiasUteis(base, n) {
+    var d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    while (n > 0) { d.setDate(d.getDate() + 1); var w = d.getDay(); if (w !== 0 && w !== 6) n--; }
+    return d;
+  }
+  function ddmm(d) { return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2); }
+  function previsao() {
+    var n = PRAZO_DIAS[frete.status];
+    return n ? somaDiasUteis(new Date(), n) : null;
   }
 
   function setFrete(cepDigits) {
@@ -218,11 +234,11 @@
       box.className = "ship-box";
     } else if (+cepDigits >= FRETE_GRATIS.de && +cepDigits <= FRETE_GRATIS.ate) {
       frete = { status: "gratis", valor: 0 };
-      box.innerHTML = "<strong>Frete grátis.</strong> Entrega em Goiânia e região.";
+      box.innerHTML = "<strong>Frete grátis.</strong> Entrega em Goiânia e região.<br>Previsão de entrega: <strong>" + ddmm(previsao()) + "</strong>";
       box.className = "ship-box ship-box--ok";
     } else {
       frete = { status: "calcular" };
-      box.textContent = "Frete calculado no fechamento do pedido, para envio pelo correio.";
+      box.innerHTML = "Frete calculado no fechamento do pedido, para envio pelo correio.<br>Previsão de entrega: <strong>" + ddmm(previsao()) + "</strong>";
       box.className = "ship-box";
     }
     summary();
@@ -300,6 +316,13 @@
         ok = A.mark(f.bairro, !f.bairro.value.trim()) && ok;
         ok = A.mark(f.cidade, !f.cidade.value.trim()) && ok;
       } else if (n === 3) {
+        if (f.querySelector('[name="pagamento"]:checked').value === "Cartão de crédito") {
+          var cn = document.getElementById("cc-n"), cnome = document.getElementById("cc-nome"), cv = document.getElementById("cc-v"), cc = document.getElementById("cc-c");
+          ok = A.mark(cn, !A.validCard(cn.value)) && ok;
+          ok = A.mark(cnome, !cnome.value.trim()) && ok;
+          ok = A.mark(cv, !A.validExp(cv.value)) && ok;
+          ok = A.mark(cc, !A.validCvv(cc.value)) && ok;
+        }
         ok = A.mark(f.aceite, !f.aceite.checked) && ok;
       }
       alertBox.hidden = ok;
@@ -376,6 +399,7 @@
       itens: itens().map(function (i) { return { id: i.p.id, nome: i.p.nome, q: i.q, preco: i.p.preco }; }),
       subtotal: subtotal(),
       frete: frete.status === "gratis" ? "Grátis" : "A calcular (correio)",
+      prazo: previsao() ? previsao().toISOString() : null,
       freteCalcular: frete.status === "calcular",
       pagamento: pagamentoTxt(f),
       metodo: f.querySelector('[name="pagamento"]:checked').value,
@@ -392,6 +416,7 @@
       "Itens:\n" + o.itens.map(function (i) { return "• " + i.q + "x " + i.nome + " — " + A.fmt(i.q * i.preco); }).join("\n") + "\n\n" +
       "Subtotal: " + A.fmt(o.subtotal) + "\n" +
       "Frete: " + o.frete + "\n" +
+      (o.prazo ? "Previsão de entrega: " + ddmm(new Date(o.prazo)) + "\n" : "") +
       "Total: " + totalTxt(o) + "\n" +
       "Pagamento: " + o.pagamento + " (pago)\n\n" +
       "Entrega:\n" + o.rua + ", " + o.numero + (o.complemento ? " " + o.complemento : "") + "\n" +
@@ -467,6 +492,7 @@
       row("Entrega para", A.esc(o.rua + ", " + o.numero + (o.complemento ? " " + o.complemento : "")) + "<br>" + A.esc(o.bairro + ", " + o.cidade) + ', <span style="white-space:nowrap">CEP ' + A.esc(o.cep) + "</span>") +
       row("Telefone", A.esc(o.telefone)) +
       row("Frete", o.frete) +
+      (o.prazo ? row("Previsão de entrega", ddmm(new Date(o.prazo))) : "") +
       row("Total", totalTxt(o)) +
       row("Pagamento", A.esc(o.pagamento) + " · pago (demonstração)");
     ok.querySelector("[data-ok-wa]").href = A.wa(mensagem(o));

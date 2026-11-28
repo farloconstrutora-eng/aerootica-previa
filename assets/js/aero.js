@@ -149,10 +149,52 @@
     var now = new Date();
     return dt.getFullYear() === yy && dt.getMonth() === mm - 1 && dt.getDate() === dd && yy > 1900 && dt < now;
   };
+  /* Cartão: só números, grupos de 4, até 19 dígitos */
+  A.maskCard = function (v) {
+    return A.digits(v).slice(0, 19).replace(/(\d{4})(?=\d)/g, "$1 ");
+  };
+  /* Validade MM/AA: barra automática, mês de 01 a 12 */
+  A.maskExp = function (v, apagando) {
+    var d = A.digits(v);
+    if (d.length && d[0] > "1") d = "0" + d;            /* "4" vira "04" */
+    if (d.length >= 2) {
+      var mm = +d.slice(0, 2);
+      if (mm < 1 || mm > 12) d = d.slice(0, 1) + d.slice(2); /* "13" ou "00": o 2º dígito não entra */
+    }
+    d = d.slice(0, 4);
+    if (d.length > 2) return d.slice(0, 2) + "/" + d.slice(2);
+    if (d.length === 2 && !apagando) return d + "/";
+    return d;
+  };
+  A.maskCvv = function (v) { return A.digits(v).slice(0, 4); };
+  A.validCard = function (v) { var n = A.digits(v).length; return n >= 13 && n <= 19; };
+  A.validExp = function (v) {
+    var m = /^(\d{2})\/(\d{2})$/.exec(v || "");
+    if (!m || +m[1] < 1 || +m[1] > 12) return false;
+    var now = new Date(), yy = 2000 + +m[2];
+    return yy > now.getFullYear() || (yy === now.getFullYear() && +m[1] >= now.getMonth() + 1);
+  };
+  A.validCvv = function (v) { var n = A.digits(v).length; return n === 3 || n === 4; };
+
+  /* Aplica a máscara mantendo o cursor no mesmo dígito (para editar ou apagar no meio) */
   A.bindMasks = function (root) {
     root.querySelectorAll("[data-mask]").forEach(function (i) {
-      var fn = { phone: A.maskPhone, date: A.maskDate, cep: A.maskCep }[i.getAttribute("data-mask")];
-      i.addEventListener("input", function () { i.value = fn(i.value); });
+      var kind = i.getAttribute("data-mask");
+      var fn = { phone: A.maskPhone, date: A.maskDate, cep: A.maskCep, card: A.maskCard, exp: A.maskExp, cvv: A.maskCvv }[kind];
+      if (!fn) return;
+      i.addEventListener("input", function (e) {
+        var apagando = e && e.inputType && e.inputType.indexOf("delete") === 0;
+        var pos = i.selectionStart == null ? i.value.length : i.selectionStart;
+        var antes = A.digits(i.value.slice(0, pos)).length;
+        var noFim = pos >= i.value.length;
+        var novo = fn(i.value, apagando);
+        if (novo === i.value) return;
+        i.value = novo;
+        if (noFim || document.activeElement !== i) return;
+        var c = 0, k = 0;
+        while (k < novo.length && c < antes) { if (/\d/.test(novo[k])) c++; k++; }
+        try { i.setSelectionRange(k, k); } catch (err) { /* campo sem seleção */ }
+      });
     });
   };
   /* Marca um campo como inválido (ou limpa) */
@@ -183,5 +225,30 @@
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   };
-  A.ready(function () { header(); map(); year(); });
+  /* Temas de cor: Clássico (padrão), Dourado clean e Site atual. A escolha fica no localStorage ("aero-tema"). */
+  A.tema = function () { return document.documentElement.getAttribute("data-theme") || "classico"; };
+  function temas() {
+    var marcar = function () {
+      var t = A.tema();
+      document.querySelectorAll("[data-theme-set]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-theme-set") === t ? "true" : "false"); });
+    };
+    marcar();
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-theme-set]");
+      if (!b) return;
+      var t = b.getAttribute("data-theme-set");
+      if (t === "classico") document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", t);
+      try { localStorage.setItem("aero-tema", t); } catch (err) { /* sem armazenamento: vale só nesta página */ }
+      marcar();
+    });
+    window.addEventListener("storage", function (e) {
+      if (e.key !== "aero-tema") return;
+      if (e.newValue === "dourado" || e.newValue === "atual") document.documentElement.setAttribute("data-theme", e.newValue);
+      else document.documentElement.removeAttribute("data-theme");
+      marcar();
+    });
+  }
+
+  A.ready(function () { header(); map(); year(); temas(); });
 })();
