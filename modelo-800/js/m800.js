@@ -322,7 +322,12 @@
       }
     });
     f.addEventListener("change", function (e) {
-      if (e.target.name === "pagamento") f.querySelector("[data-card-demo]").hidden = e.target.value !== "Cartão de crédito";
+      if (e.target.name === "pagamento") {
+        var card = e.target.value === "Cartão de crédito";
+        f.querySelector("[data-card-demo]").hidden = !card;
+        f.querySelector("[data-pay-btn]").textContent = card ? "Pagar com cartão (demonstração)" : "Ir para o pagamento";
+        if (card) renderInstallments();
+      }
       if (e.target.type === "checkbox" && e.target.checked) A.mark(e.target, false);
     });
     f.addEventListener("submit", function (e) {
@@ -336,46 +341,159 @@
     summary();
   }
 
-  function confirmar(f) {
-    var l = itens();
-    var num = String(Date.now()).slice(-6); /* PROVISÓRIO [EXEMPLO]: número de pedido de demonstração */
-    var s = subtotal();
-    var freteTxt = frete.status === "gratis" ? "Grátis" : "A calcular (correio)";
-    var totalTxt = A.fmt(s) + (frete.status === "calcular" ? " + frete" : "");
-    var pag = f.querySelector('[name="pagamento"]:checked').value;
-    var comp = f.complemento.value.trim();
-    var cep = A.maskCep(f.cep.value);
-    var cidade = f.cidade.value.trim();
-    var msg = "Olá, Aero Ótica! Fiz um pedido pelo site.\n\n" +
-      "Pedido nº " + num + "\n\n" +
-      "Itens:\n" + l.map(function (i) { return "• " + i.q + "x " + i.p.nome + " — " + A.fmt(i.q * i.p.preco); }).join("\n") + "\n\n" +
-      "Subtotal: " + A.fmt(s) + "\n" +
-      "Frete: " + freteTxt + "\n" +
-      "Total: " + totalTxt + "\n" +
-      "Pagamento: " + pag + "\n\n" +
-      "Entrega:\n" + f.rua.value.trim() + ", " + f.numero.value.trim() + (comp ? " " + comp : "") + "\n" +
-      f.bairro.value.trim() + ", " + cidade + ", CEP " + cep + "\n\n" +
-      "Meus dados:\n" +
-      "• Nome: " + f.nome.value.trim() + "\n" +
-      "• Telefone: " + f.telefone.value.trim() + "\n" +
-      "• Nascimento: " + (f.nascimento.value.trim() || "não informado");
+  /* Parcelas do cartão (1x a 6x). PROVISÓRIO [EXEMPLO]: juros e taxas a definir. */
+  function parcela(n) { return Math.round(subtotal() / n * 100) / 100; }
+  function renderInstallments() {
+    var box = document.querySelector("[data-installments]");
+    if (!box) return;
+    var cur = box.querySelector("input:checked");
+    var sel = cur ? +cur.value : 1;
+    var h = "";
+    for (var n = 1; n <= 6; n++) {
+      h += '<label class="inst"><input type="radio" name="parcelas" value="' + n + '"' + (n === sel ? " checked" : "") + "><span>" + n + "x de " + A.fmt(parcela(n)) + "</span>" + (n === 1 ? "<small>à vista</small>" : "") + "</label>";
+    }
+    box.innerHTML = h;
+  }
 
+  function pagamentoTxt(f) {
+    var pag = f.querySelector('[name="pagamento"]:checked').value;
+    if (pag !== "Cartão de crédito") return pag;
+    var p = f.querySelector('[name="parcelas"]:checked');
+    var n = p ? +p.value : 1;
+    return pag + " em " + n + "x de " + A.fmt(parcela(n));
+  }
+
+  /* Monta o pedido com os dados da tela */
+  function montarPedido(f) {
+    return {
+      id: String(Date.now()).slice(-6), /* PROVISÓRIO [EXEMPLO]: número de pedido de demonstração */
+      data: new Date().toISOString(),
+      nome: f.nome.value.trim(),
+      telefone: f.telefone.value.trim(),
+      nascimento: f.nascimento.value.trim(),
+      rua: f.rua.value.trim(), numero: f.numero.value.trim(), complemento: f.complemento.value.trim(),
+      bairro: f.bairro.value.trim(), cidade: f.cidade.value.trim(), cep: A.maskCep(f.cep.value),
+      itens: itens().map(function (i) { return { id: i.p.id, nome: i.p.nome, q: i.q, preco: i.p.preco }; }),
+      subtotal: subtotal(),
+      frete: frete.status === "gratis" ? "Grátis" : "A calcular (correio)",
+      freteCalcular: frete.status === "calcular",
+      pagamento: pagamentoTxt(f),
+      metodo: f.querySelector('[name="pagamento"]:checked').value,
+      status: "pago",
+      demo: true
+    };
+  }
+
+  function totalTxt(o) { return A.fmt(o.subtotal) + (o.freteCalcular ? " + frete" : ""); }
+
+  function mensagem(o) {
+    return "Olá, Aero Ótica! Fiz um pedido pelo site.\n\n" +
+      "Pedido nº " + o.id + "\n\n" +
+      "Itens:\n" + o.itens.map(function (i) { return "• " + i.q + "x " + i.nome + " — " + A.fmt(i.q * i.preco); }).join("\n") + "\n\n" +
+      "Subtotal: " + A.fmt(o.subtotal) + "\n" +
+      "Frete: " + o.frete + "\n" +
+      "Total: " + totalTxt(o) + "\n" +
+      "Pagamento: " + o.pagamento + " (pago)\n\n" +
+      "Entrega:\n" + o.rua + ", " + o.numero + (o.complemento ? " " + o.complemento : "") + "\n" +
+      o.bairro + ", " + o.cidade + ", CEP " + o.cep + "\n\n" +
+      "Meus dados:\n" +
+      "• Nome: " + o.nome + "\n" +
+      "• Telefone: " + o.telefone + "\n" +
+      "• Nascimento: " + (o.nascimento || "não informado");
+  }
+
+  /* Guarda o pedido da demonstração para o painel (só neste navegador) */
+  function guardarPedido(o) {
+    try {
+      var l = JSON.parse(localStorage.getItem("aero800-pedidos") || "[]");
+      l.unshift(o);
+      localStorage.setItem("aero800-pedidos", JSON.stringify(l.slice(0, 10)));
+    } catch (e) { /* sem armazenamento: o painel mostra só os exemplos */ }
+  }
+
+  function showView(name) {
+    document.querySelectorAll("[data-co-view]").forEach(function (v) { v.hidden = v.getAttribute("data-co-view") !== name; });
+    window.scrollTo(0, 0);
+  }
+
+  /* Pix de demonstração: QR Code FALSO desenhado em SVG, com a faixa "EXEMPLO" */
+  var pixTimer = null;
+  function qrFalso(seed) {
+    var n = 25, s = seed % 233280, cells = "";
+    var rnd = function () { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+    var finder = function (x, y) {
+      return '<rect x="' + x + '" y="' + y + '" width="7" height="7" fill="#111"/><rect x="' + (x + 1) + '" y="' + (y + 1) + '" width="5" height="5" fill="#fff"/><rect x="' + (x + 2) + '" y="' + (y + 2) + '" width="3" height="3" fill="#111"/>';
+    };
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var inF = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+      if (!inF && rnd() > 0.52) cells += '<rect x="' + x + '" y="' + y + '" width="1" height="1"/>';
+    }
+    return '<svg viewBox="-2 -2 ' + (n + 4) + " " + (n + 4) + '" aria-hidden="true"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><g fill="#111">' + cells + "</g>" +
+      finder(0, 0) + finder(n - 7, 0) + finder(0, n - 7) +
+      '<g transform="rotate(-24 ' + n / 2 + " " + n / 2 + ')"><rect x="-4" y="' + (n / 2 - 2.4) + '" width="' + (n + 8) + '" height="4.8" fill="#fff" opacity=".95"/>' +
+      '<text x="' + n / 2 + '" y="' + (n / 2 + 1.1) + '" text-anchor="middle" font-family="Outfit, Arial, sans-serif" font-size="3" font-weight="600" letter-spacing=".6" fill="#111">EXEMPLO</text></g></svg>';
+  }
+
+  function showPix(o) {
+    var v = document.querySelector('[data-co-view="pix"]');
+    v.querySelector("[data-pix-num]").textContent = "Pedido nº " + o.id;
+    v.querySelector("[data-pix-total]").textContent = totalTxt(o);
+    v.querySelector("[data-pix-qr]").innerHTML = qrFalso(+o.id || 7);
+    v.querySelector("[data-pix-code]").value = "PIX-EXEMPLO-AEROOTICA-" + o.id + "-NAO-E-UM-CODIGO-REAL";
+    v.querySelector("[data-pix-copied]").textContent = "";
+    var fim = Date.now() + 15 * 60 * 1000;
+    var tick = function () {
+      var r = Math.max(0, fim - Date.now());
+      var m = Math.floor(r / 60000), sec = Math.floor(r % 60000 / 1000);
+      v.querySelector("[data-pix-timer]").textContent = r ? "O código vale por mais " + m + ":" + (sec < 10 ? "0" : "") + sec + " minutos." : "O código expirou. Volte e gere outro.";
+      if (!r) clearInterval(pixTimer);
+    };
+    clearInterval(pixTimer);
+    tick();
+    pixTimer = setInterval(tick, 1000);
+    v.pedido = o;
+    showView("pix");
+    v.querySelector("[data-pix-title]").focus();
+  }
+
+  function concluir(o) {
+    clearInterval(pixTimer);
+    guardarPedido(o);
     var ok = document.querySelector('[data-co-view="ok"]');
-    ok.querySelector("[data-ok-num]").textContent = "Pedido nº " + num;
+    ok.querySelector("[data-ok-num]").textContent = "Pedido nº " + o.id;
     var row = function (k, v) { return "<dt>" + k + "</dt><dd>" + v + "</dd>"; };
     ok.querySelector("[data-ok-list]").innerHTML =
-      row("Itens", l.map(function (i) { return i.q + "x " + A.esc(i.p.nome); }).join("<br>")) +
-      row("Entrega para", A.esc(f.rua.value.trim() + ", " + f.numero.value.trim() + (comp ? " " + comp : "")) + "<br>" + A.esc(f.bairro.value.trim() + ", " + cidade) + ', <span style="white-space:nowrap">CEP ' + A.esc(cep) + "</span>") +
-      row("Telefone", A.esc(f.telefone.value.trim())) +
-      row("Frete", freteTxt) +
-      row("Total", totalTxt) +
-      row("Pagamento", pag + " (demonstração)");
-    ok.querySelector("[data-ok-wa]").href = A.wa(msg);
-    document.querySelector('[data-co-view="form"]').hidden = true;
-    ok.hidden = false;
+      row("Itens", o.itens.map(function (i) { return i.q + "x " + A.esc(i.nome); }).join("<br>")) +
+      row("Entrega para", A.esc(o.rua + ", " + o.numero + (o.complemento ? " " + o.complemento : "")) + "<br>" + A.esc(o.bairro + ", " + o.cidade) + ', <span style="white-space:nowrap">CEP ' + A.esc(o.cep) + "</span>") +
+      row("Telefone", A.esc(o.telefone)) +
+      row("Frete", o.frete) +
+      row("Total", totalTxt(o)) +
+      row("Pagamento", A.esc(o.pagamento) + " · pago (demonstração)");
+    ok.querySelector("[data-ok-wa]").href = A.wa(mensagem(o));
     cart = []; save();
-    window.scrollTo(0, 0);
+    showView("ok");
     ok.querySelector("[data-ok-title]").focus();
+  }
+
+  function confirmar(f) {
+    var o = montarPedido(f);
+    if (o.metodo === "Pix") showPix(o); else concluir(o);
+  }
+
+  function pixEventos() {
+    var v = document.querySelector('[data-co-view="pix"]');
+    if (!v) return;
+    v.addEventListener("click", function (e) {
+      if (e.target.closest("[data-pix-paid]")) { concluir(v.pedido); return; }
+      if (e.target.closest("[data-pix-back]")) { clearInterval(pixTimer); showView("form"); return; }
+      if (e.target.closest("[data-pix-copy]")) {
+        var i = v.querySelector("[data-pix-code]");
+        var done = function () { v.querySelector("[data-pix-copied]").textContent = "Código copiado."; };
+        i.select();
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(i.value).then(done, done);
+        else { try { document.execCommand("copy"); } catch (err) { /* sem cópia */ } done(); }
+      }
+    });
   }
 
   /* ---------- eventos ---------- */
@@ -384,6 +502,8 @@
     renderShop();
     renderPdp();
     checkout();
+    renderInstallments();
+    pixEventos();
     document.addEventListener("click", function (e) {
       if (e.target.closest("[data-cart-open]")) { openCart(); return; }
       var a = e.target.closest("[data-add]");

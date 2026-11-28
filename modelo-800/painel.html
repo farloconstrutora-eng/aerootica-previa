@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR" data-base="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel da loja | Aero Ótica</title>
+  <meta name="description" content="Painel de pedidos da Aero Ótica (demonstração).">
+  <!-- Modelo de demonstração (R$ 800): não indexar até virar o site final. -->
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Aero Ótica">
+  <meta property="og:title" content="Painel da loja | Aero Ótica">
+  <meta property="og:description" content="Painel de pedidos da Aero Ótica (demonstração).">
+  <meta property="og:image" content="../assets/img/site/og-aero.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23111'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' fill='%23fff' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/css/aero.css">
+</head>
+<body class="admin">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <header class="site-header admin-header">
+    <div class="wrap site-header__in">
+      <a class="brand" href="index.html" aria-label="Aero Ótica, voltar à loja">Aero Ótica</a>
+      <div class="header-actions">
+        <span class="tag-demo admin-badge">Painel · demonstração</span>
+        <a class="btn btn--sm btn--ghost" href="index.html">Ver a loja</a>
+        <button class="btn btn--sm btn--light" type="button" data-logout hidden>Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="conteudo" class="admin-main">
+    <noscript><div class="wrap"><div class="noscript-box"><p>O painel precisa do JavaScript ligado.</p></div></div></noscript>
+
+    <!-- Entrada de administradora: SEM login real nesta demonstração. Na versão real, a dona entra com e-mail e senha. -->
+    <section class="login" data-view="login" aria-labelledby="login-title">
+      <div class="login__card">
+        <p class="eyebrow">Área da loja</p>
+        <h1 id="login-title" class="title">Entrar no painel</h1>
+        <p class="muted">Aqui a loja vê os pedidos, organiza as entregas e fala com quem comprou.</p>
+        <form class="form" data-login-form>
+          <div class="field"><label for="adm-email">E-mail</label><input id="adm-email" type="email" value="dona@exemplo.com" autocomplete="off" readonly></div>
+          <div class="field"><label for="adm-senha">Senha</label><input id="adm-senha" type="password" value="exemplo123" autocomplete="off" readonly></div>
+          <button class="btn btn--block" type="submit">Entrar (demonstração)</button>
+          <p class="demo-note">Demonstração: não há login de verdade. Na versão final, só a administradora entra, com senha.</p>
+        </form>
+      </div>
+    </section>
+
+    <section class="dash" data-view="dash" hidden aria-labelledby="dash-title">
+      <div class="wrap">
+        <div class="dash__head">
+          <div>
+            <p class="eyebrow">Painel da loja</p>
+            <h1 id="dash-title" class="title">Pedidos</h1>
+            <p class="demo-note">Pedidos de exemplo, com nomes e endereços fictícios. O pedido feito agora na loja aparece no topo.</p>
+          </div>
+          <div class="dash__actions">
+            <button class="btn btn--ghost" type="button" data-export>Exportar clientes (CSV)</button>
+            <button class="link link--quiet" type="button" data-reset>Limpar pedidos da demonstração</button>
+          </div>
+        </div>
+        <ul class="stats" data-stats></ul>
+        <div class="tabs" role="group" aria-label="Filtrar por status" data-status-filter></div>
+        <p class="result-count" data-count aria-live="polite"></p>
+        <div class="orders" data-orders></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="order-modal" class="drawer" hidden>
+    <div class="drawer__backdrop" data-close></div>
+    <aside class="drawer__panel drawer__panel--wide" role="dialog" aria-modal="true" aria-labelledby="order-title">
+      <div class="drawer__head">
+        <h2 id="order-title">Pedido</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="drawer__body" data-order-body></div>
+    </aside>
+  </div>
+
+  <script src="../data/produtos.js"></script>
+  <script src="../assets/js/aero.js"></script>
+  <script src="js/painel.js"></script>
+</body>
+</html>

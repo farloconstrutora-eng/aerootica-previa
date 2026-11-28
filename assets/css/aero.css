@@ -536,6 +536,110 @@ body.is-locked { overflow: hidden; }
 .ok__actions { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; }
 @media (max-width: 480px) { .ok__list { grid-template-columns: 1fr; gap: .2rem; } .ok__list dd { margin-bottom: .75rem; } }
 
+/* ===== v2 (28/11): botão Painel, parcelas, Pix de demonstração e painel da loja ===== */
+
+/* Botão Painel no cabeçalho (computador e celular) */
+.header-panel { gap: .45rem; }
+.header-panel .ico { width: 16px; height: 16px; }
+@media (max-width: 420px) {
+  .site-header__in { gap: .5rem; }
+  .brand { font-size: 1.5rem; }
+  .header-actions { gap: .25rem; }
+  .header-panel { padding: 0 .8rem; letter-spacing: .1em; }
+}
+
+/* Parcelas */
+.installments { border: 0; padding: 0; margin: 0; min-width: 0; }
+.installments legend { margin-bottom: .5rem; }
+.inst-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.inst { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .5rem .8rem; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--white); cursor: pointer; font-size: .92rem; }
+.inst input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }
+.inst small { margin-left: auto; color: var(--mute); font-size: .75rem; }
+.inst:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+@media (min-width: 560px) { .inst-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Pix de demonstração */
+.pix { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 0; display: grid; gap: 1.25rem; }
+.pix h1:focus { outline: none; }
+.pix__grid { display: grid; gap: 1.5rem; background: var(--white); border-radius: var(--radius-lg); padding: clamp(1.25rem, 4vw, 2.5rem); margin-top: .5rem; }
+.pix__qr { position: relative; justify-self: center; width: min(100%, 210px); }
+@media (min-width: 760px) { .pix__qr { width: 280px; } }
+/* No checkout, o botão flutuante do WhatsApp sai para não cobrir os campos e o Pix */
+.checkout-main ~ .fab { display: none; }
+.pix__qr-img { aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; background: var(--white); }
+.pix__qr-img svg { width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
+.pix__qr .tag-demo { position: absolute; top: -.6rem; left: 50%; transform: translateX(-50%); }
+.pix__info { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.copy-row { display: flex; gap: .5rem; }
+.copy-row input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; font-size: .82rem; background: var(--paper); }
+.copy-row .btn { flex: none; min-height: 50px; }
+.btn--sim { --h: 60px; font-size: .85rem; }
+@media (min-width: 760px) { .pix__grid { grid-template-columns: 280px 1fr; gap: 2.5rem; align-items: start; } }
+
+/* Painel da loja */
+.admin { background: var(--paper); }
+.admin-header { background: rgba(255,255,255,.95); }
+.admin-badge { display: none; }
+@media (min-width: 640px) { .admin-badge { display: inline-flex; } }
+.admin-main { min-height: 80vh; padding-bottom: var(--section); }
+.login { display: grid; place-items: center; padding: clamp(2.5rem, 8vw, 6rem) var(--gutter); }
+.login__card { width: 100%; max-width: 26rem; background: var(--white); border-radius: var(--radius-lg); padding: clamp(1.5rem, 5vw, 2.5rem); display: grid; gap: 1rem; box-shadow: var(--shadow); }
+.dash { padding-top: clamp(1.5rem, 4vw, 3rem); }
+.dash__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.75rem; }
+.dash__head > div { display: grid; gap: .5rem; }
+.dash__actions { justify-items: start; }
+@media (min-width: 640px) { .dash__actions { justify-items: end; } }
+.dash__head h1:focus { outline: none; }
+.stats { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.75rem; }
+.stat { background: var(--white); border-radius: var(--radius-lg); padding: 1rem 1.2rem; display: grid; gap: .15rem; }
+.stat__n { font-family: var(--serif); font-size: 1.75rem; line-height: 1.1; font-variant-numeric: lining-nums; }
+.stat__l { font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
+.stat:last-child { grid-column: 1 / -1; }
+@media (min-width: 900px) { .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); } .stat:last-child { grid-column: auto; } }
+.dash .tabs { margin-bottom: 1rem; }
+.dash .result-count { margin-bottom: 1rem; }
+.og { margin-bottom: 1.75rem; }
+.og__t { font-family: var(--sans); font-size: .72rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); margin-bottom: .6rem; }
+.ol { list-style: none; display: grid; gap: .5rem; }
+.orow {
+  width: 100%; text-align: left; border: 1px solid transparent; background: var(--white); border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem; display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; align-items: center; cursor: pointer;
+  transition: border-color .2s var(--ease);
+}
+.orow:hover { border-color: var(--line-2); }
+.orow--new { border-color: var(--ink); }
+.orow__a { display: grid; gap: .1rem; min-width: 0; }
+.orow__name { font-weight: 500; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.orow__meta, .orow__items, .orow__pay { font-size: .82rem; color: var(--mute); }
+.orow__items { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.orow__pay { grid-column: 1; }
+.orow__total { grid-column: 2; grid-row: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.orow__st { grid-column: 2; grid-row: 3; justify-self: end; }
+@media (min-width: 900px) {
+  .orow { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.6fr) 9rem 8rem 7rem; }
+  .orow__items { grid-column: auto; }
+  .orow__pay { grid-column: auto; }
+  .orow__total, .orow__st { grid-column: auto; grid-row: auto; }
+}
+.st { display: inline-flex; align-items: center; min-height: 26px; padding: 0 .7rem; border-radius: 99px; font-size: .72rem; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--ink); white-space: nowrap; }
+.st--pago { background: var(--white); color: var(--ink); }
+.st--separado { background: var(--paper-2); color: var(--ink); border-color: var(--paper-2); }
+.st--enviado { background: var(--ink-2); color: var(--white); border-color: var(--ink-2); }
+.st--entregue { background: var(--ink); color: var(--white); }
+.drawer__panel--wide { width: min(100%, 520px); grid-template-rows: auto 1fr; }
+.drawer__body .demo-note { margin: 1rem 0; }
+.od { display: grid; grid-template-columns: 7.5rem 1fr; gap: .7rem 1rem; margin: 0 0 1.5rem; }
+.od dt { font-size: .82rem; color: var(--mute); }
+.od dd { margin: 0; overflow-wrap: break-word; }
+.od__status { border: 0; padding: 0; margin: 0 0 1.5rem; min-width: 0; }
+.od__status legend { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); margin-bottom: .6rem; }
+.od__status .help { font-size: .8rem; color: var(--mute); }
+.seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin-bottom: .5rem; }
+.seg__b { min-height: 44px; border: 1px solid var(--line-2); background: var(--white); border-radius: var(--radius); font-size: .85rem; }
+.seg__b[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
+@media (min-width: 480px) { .seg { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .od { grid-template-columns: 1fr; gap: .15rem; } .od dd { margin-bottom: .6rem; } }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
