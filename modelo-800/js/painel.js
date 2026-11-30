@@ -1,7 +1,8 @@
 /* Aero Ótica — painel da loja (DEMONSTRAÇÃO).
    Sem login real e sem servidor: os pedidos são de exemplo (nomes, telefones e endereços FICTÍCIOS)
    e o status muda só neste navegador (localStorage). O pedido feito na loja de demonstração entra com a etiqueta "Novo".
-   Abas: Início (agrupado pelo PRAZO DE ENTREGA, mais próximo primeiro) e Histórico (pela DATA DA COMPRA, mais nova primeiro). */
+   Abas: Entregas (agrupado pelo PRAZO DE ENTREGA; a ordem pode inverter), Histórico (agrupado pela DATA DA COMPRA, mais nova primeiro) e Estoque.
+   Ciclo do pedido (v5, pedido do Pedro): Pago → Separado → Enviado. Não existe "entregue": na vida real é difícil saber se chegou. */
 (function () {
   "use strict";
   var A = window.AERO;
@@ -10,17 +11,22 @@
   var STATUS = [
     { id: "pago", nome: "Pago" },
     { id: "separado", nome: "Separado" },
-    { id: "enviado", nome: "Enviado" },
-    { id: "entregue", nome: "Entregue" }
+    { id: "enviado", nome: "Enviado" }
   ];
   var SITUACOES = [
-    { id: "aberto", nome: "A entregar" },
+    { id: "aberto", nome: "A enviar" },
     { id: "atrasado", nome: "Atrasado" },
     { id: "noprazo", nome: "No prazo" },
-    { id: "entregue", nome: "Entregue" },
+    { id: "enviado", nome: "Enviado" },
     { id: "", nome: "Todos" }
   ];
   var aba = "inicio";
+  var ordemInvertida = false;   /* Entregas: false = prazo mais próximo primeiro */
+  var KEY_RASTREIO = "aero800-rastreio";
+  /* Rastreio só por link: abre a página oficial dos Correios em nova aba.
+     A consulta automática do andamento exigiria a API dos Correios (contrato e credencial) e um servidor
+     para guardar a credencial e consultar; nada disso existe nesta demonstração. */
+  var URL_RASTREIO = "https://rastreamento.correios.com.br/app/index.php?objeto=";
   var F = {
     inicio: { sit: "aberto", st: "", de: "", ate: "", q: "" },
     historico: { sit: "", st: "", de: "", ate: "", q: "" }
@@ -63,20 +69,21 @@
     return { id: id, nome: p ? p.nome : id, q: q, preco: p ? p.preco : 0 };
   }
 
-  /* PROVISÓRIO [EXEMPLO]: 12 pedidos fictícios. Datas relativas a hoje, para a demonstração sempre ter atrasados, em dia e entregues. */
+  /* PROVISÓRIO [EXEMPLO]: 12 pedidos fictícios. Datas relativas a hoje, para a demonstração sempre ter atrasados, no prazo e enviados.
+     O código de rastreio do Fábio (envio pelo correio) é de EXEMPLO, no formato dos Correios. */
   var EXEMPLOS = [
     { id: "100252", data: agoMin(35), prazo: prazoRel(2), nome: "Ana Exemplo", telefone: "(62) 90000-0001", nascimento: "12/04/1991", rua: "Rua Fictícia 1", numero: "120", complemento: "", bairro: "Setor Exemplo", cidade: "Goiânia - GO", cep: "74000-001", itens: [item("p05", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "pago" },
     { id: "100251", data: agoMin(130), prazo: prazoRel(2), nome: "Gabriela Teste", telefone: "(62) 90000-0007", nascimento: "", rua: "Alameda Modelo", numero: "88", complemento: "Casa 2", bairro: "Jardim Demonstração", cidade: "Goiânia - GO", cep: "74000-007", itens: [item("p13", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "pago" },
     { id: "100250", data: diaRel(-1, 19, 12), prazo: prazoRel(2), nome: "Iara Demonstração", telefone: "(62) 90000-0009", nascimento: "05/12/1993", rua: "Rua Exemplo E", numero: "41", complemento: "", bairro: "Setor Fictício", cidade: "Trindade - GO", cep: "75380-009", itens: [item("p02", 1), item("p11", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 4x", status: "separado" },
-    { id: "100249", data: diaRel(-1, 18, 2), prazo: prazoRel(2), nome: "João Fictício", telefone: "(62) 90000-0010", nascimento: "", rua: "Avenida Teste", numero: "900", complemento: "Bloco B, Apto 12", bairro: "Parque Modelo", cidade: "Goiânia - GO", cep: "74000-010", itens: [item("p20", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "pago" },
+    { id: "100249", data: diaRel(-1, 18, 2), prazo: prazoRel(2), nome: "João Fictício", telefone: "(62) 90000-0010", nascimento: "", rua: "Avenida Teste", numero: "900", complemento: "Bloco B, Apto 12", bairro: "Parque Modelo", cidade: "Uberlândia - MG", cep: "38400-010", itens: [item("p20", 1)], frete: "A calcular (correio)", metodo: "Pix", pagamento: "Pix", status: "pago" },
     { id: "100248", data: diaRel(-1, 17, 3), prazo: prazoRel(1), nome: "Bruno Teste", telefone: "(62) 90000-0002", nascimento: "03/09/1987", rua: "Avenida Demonstração", numero: "45", complemento: "Apto 302", bairro: "Bairro Modelo", cidade: "Aparecida de Goiânia - GO", cep: "74900-002", itens: [item("p01", 1), item("p16", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 3x", status: "separado" },
     { id: "100247", data: diaRel(-2, 11, 30), prazo: prazoRel(0), nome: "Hugo Fictício", telefone: "(62) 90000-0008", nascimento: "27/01/1995", rua: "Rua Exemplo C", numero: "s/n", complemento: "Quadra 4, Lote 9", bairro: "Setor Teste", cidade: "Goiânia - GO", cep: "74000-008", itens: [item("p17", 2)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "enviado" },
-    { id: "100246", data: diaRel(-3, 15, 20), prazo: prazoRel(-1), nome: "Carla Fictícia", telefone: "(62) 90000-0003", nascimento: "", rua: "Rua Exemplo B", numero: "300", complemento: "", bairro: "Vila Demonstração", cidade: "Goiânia - GO", cep: "74000-003", itens: [item("p12", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "enviado" },
-    { id: "100245", data: diaRel(-4, 10, 5), prazo: prazoRel(3), nome: "Fábio Exemplo", telefone: "(61) 90000-0006", nascimento: "19/11/1983", rua: "Rua de Teste", numero: "10", complemento: "", bairro: "Centro", cidade: "Brasília - DF", cep: "70000-006", itens: [item("p19", 1)], frete: "A calcular (correio)", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 2x", status: "enviado" },
+    { id: "100246", data: diaRel(-3, 15, 20), prazo: prazoRel(-1), nome: "Carla Fictícia", telefone: "(62) 90000-0003", nascimento: "", rua: "Rua Exemplo B", numero: "300", complemento: "", bairro: "Vila Demonstração", cidade: "Goiânia - GO", cep: "74000-003", itens: [item("p12", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "separado" },
+    { id: "100245", data: diaRel(-4, 10, 5), prazo: prazoRel(3), nome: "Fábio Exemplo", telefone: "(61) 90000-0006", nascimento: "19/11/1983", rua: "Rua de Teste", numero: "10", complemento: "", bairro: "Centro", cidade: "Brasília - DF", cep: "70000-006", itens: [item("p19", 1)], frete: "A calcular (correio)", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 2x", status: "enviado", rastreio: "AA123456785BR" },
     { id: "100244", data: diaRel(-6, 9, 48), prazo: prazoRel(-2), nome: "Laura Teste", telefone: "(62) 90000-0011", nascimento: "14/02/1989", rua: "Rua Modelo F", numero: "15", complemento: "", bairro: "Jardim Fictício", cidade: "Goiânia - GO", cep: "74000-011", itens: [item("p04", 1), item("p06", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "pago" },
-    { id: "100243", data: diaRel(-5, 18, 47), prazo: prazoRel(-3), nome: "Diego Demonstração", telefone: "(62) 90000-0004", nascimento: "08/06/1990", rua: "Avenida Fictícia", numero: "1500", complemento: "Sala 5", bairro: "Setor Modelo", cidade: "Goiânia - GO", cep: "74000-004", itens: [item("p09", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 6x", status: "entregue" },
-    { id: "100242", data: diaRel(-6, 13, 12), prazo: prazoRel(-4), nome: "Elisa Modelo", telefone: "(62) 90000-0005", nascimento: "30/03/1999", rua: "Rua Exemplo D", numero: "77", complemento: "", bairro: "Jardim Teste", cidade: "Senador Canedo - GO", cep: "75250-005", itens: [item("p07", 1), item("p03", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "entregue" },
-    { id: "100241", data: diaRel(-9, 16, 40), prazo: prazoRel(-7), nome: "Marcos Exemplo", telefone: "(62) 90000-0012", nascimento: "", rua: "Rua Teste G", numero: "230", complemento: "", bairro: "Vila Fictícia", cidade: "Goiânia - GO", cep: "74000-012", itens: [item("p14", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 2x", status: "entregue" }
+    { id: "100243", data: diaRel(-5, 18, 47), prazo: prazoRel(-3), nome: "Diego Demonstração", telefone: "(62) 90000-0004", nascimento: "08/06/1990", rua: "Avenida Fictícia", numero: "1500", complemento: "Sala 5", bairro: "Setor Modelo", cidade: "Goiânia - GO", cep: "74000-004", itens: [item("p09", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 6x", status: "enviado" },
+    { id: "100242", data: diaRel(-6, 13, 12), prazo: prazoRel(-4), nome: "Elisa Modelo", telefone: "(62) 90000-0005", nascimento: "30/03/1999", rua: "Rua Exemplo D", numero: "77", complemento: "", bairro: "Jardim Teste", cidade: "Senador Canedo - GO", cep: "75250-005", itens: [item("p07", 1), item("p03", 1)], frete: "Grátis", metodo: "Pix", pagamento: "Pix", status: "enviado" },
+    { id: "100241", data: diaRel(-9, 16, 40), prazo: prazoRel(-7), nome: "Marcos Exemplo", telefone: "(62) 90000-0012", nascimento: "", rua: "Rua Teste G", numero: "230", complemento: "", bairro: "Vila Fictícia", cidade: "Goiânia - GO", cep: "74000-012", itens: [item("p14", 1)], frete: "Grátis", metodo: "Cartão de crédito", pagamento: "Cartão de crédito em 2x", status: "enviado" }
   ];
 
   function lerJSON(k, def) {
@@ -88,10 +95,30 @@
     try { localStorage.setItem(KEY_STATUS, JSON.stringify(m)); } catch (e) { /* sem armazenamento */ }
   }
 
+  /* Atrasado = prazo vencido e ainda não enviado */
   function situacao(o) {
-    if (o.status === "entregue") return "entregue";
+    if (o.status === "enviado") return "enviado";
     return dia0(o.prazo) < hoje0() ? "atrasado" : "noprazo";
   }
+  /* Entrega em Goiânia e região é feita pela própria loja (frete grátis): não tem rastreio dos Correios */
+  function entregaLocal(o) { return /gr[aá]tis/i.test(o.frete || ""); }
+  function rastreios() { return lerJSON(KEY_RASTREIO, {}); }
+  function salvarRastreio(id, cod) {
+    var m = rastreios();
+    if (cod) m[id] = cod; else delete m[id];
+    try { localStorage.setItem(KEY_RASTREIO, JSON.stringify(m)); } catch (e) { /* sem armazenamento */ }
+  }
+  /* Código dos Correios: 2 letras + 9 números + 2 letras (ex.: AA123456785BR) */
+  function mascaraRastreio(v) {
+    var c = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), out = "";
+    for (var i = 0; i < c.length && out.length < 13; i++) {
+      var ch = c[i], pos = out.length;
+      var letra = /[A-Z]/.test(ch);
+      if ((pos < 2 || pos > 10) ? letra : !letra) out += ch;
+    }
+    return out;
+  }
+  function rastreioValido(v) { return /^[A-Z]{2}[0-9]{9}[A-Z]{2}$/.test(v); }
 
   function pedidos() {
     var m = statusSalvo();
@@ -104,6 +131,9 @@
       var c = {};
       for (var k in o) c[k] = o[k];
       c.status = m[o.id] || o.status || "pago";
+      if (c.status === "entregue") c.status = "enviado"; /* status gravado antes da v5 */
+      var rs = rastreios();
+      if (rs[o.id] !== undefined) c.rastreio = rs[o.id];
       c.total = c.subtotal != null ? c.subtotal : o.itens.reduce(function (s, i) { return s + i.q * i.preco; }, 0);
       c.sit = situacao(c);
       return c;
@@ -129,7 +159,7 @@
     var campoData = aba === "inicio" ? "prazo" : "data";
     var q = sem(f.q.trim()), qd = A.digits(f.q);
     return all.filter(function (o) {
-      if (f.sit === "aberto" && o.sit === "entregue") return false;
+      if (f.sit === "aberto" && o.sit === "enviado") return false;
       if (f.sit && f.sit !== "aberto" && o.sit !== f.sit) return false;
       if (f.st && o.status !== f.st) return false;
       var d = ymd(o[campoData]);
@@ -279,8 +309,11 @@
     document.querySelector("[data-orders-wrap]").hidden = est;
     document.querySelector("[data-stock-wrap]").hidden = !est;
     document.querySelector("[data-stats]").hidden = est;
+    document.querySelector("[data-order]").hidden = aba !== "inicio";
     if (est) {
+      document.querySelector("[data-tab-title]").textContent = "Estoque";
       document.querySelector("[data-tab-help]").textContent = "Quantas peças tem de cada produto. Quando chega a zero, a loja mostra \"Esgotado\" e não deixa comprar.";
+      document.querySelector("[data-tab-sum]").textContent = "";
       renderEstoque();
       return;
     }
@@ -291,15 +324,31 @@
       var n = all.filter(function (o) { return o.status === s.id; }).length;
       return '<li class="stat"><span class="stat__n">' + n + '</span><span class="stat__l">' + s.nome + "</span></li>";
     }).join("") +
-      '<li class="stat stat--late"><span class="stat__n">' + atrasados + '</span><span class="stat__l">Atrasados</span></li>' +
+      '<li class="stat' + (atrasados ? " stat--alert" : "") + '"><span class="stat__n">' + atrasados + '</span><span class="stat__l">Atrasados</span></li>' +
       '<li class="stat"><span class="stat__n">' + A.fmt(all.reduce(function (s, o) { return s + o.total; }, 0)) + '</span><span class="stat__l">Vendido (exemplo)</span></li>';
 
     var f = F[aba];
     document.querySelectorAll("[data-tab]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === aba ? "true" : "false"); });
     document.getElementById("painel-lista").setAttribute("aria-labelledby", "tab-" + aba);
+    document.querySelector("[data-tab-title]").textContent = aba === "inicio" ? "Entregas" : "Histórico";
     document.querySelector("[data-tab-help]").textContent = aba === "inicio"
-      ? "Pedidos agrupados pelo prazo de entrega, do mais próximo para o mais distante."
-      : "Todos os pedidos, do mais novo para o mais antigo, pela data da compra.";
+      ? "Pedidos que você precisa entregar, organizados pela data limite de entrega."
+      : "Todos os pedidos, agrupados pelo dia da compra, do mais novo para o mais antigo.";
+    var sumEl = document.querySelector("[data-tab-sum]");
+    if (aba === "inicio") {
+      var abertos = all.filter(function (o) { return o.sit !== "enviado"; });
+      var hj = ymd(new Date().toISOString());
+      var nAtr = abertos.filter(function (o) { return o.sit === "atrasado"; }).length;
+      var nHoje = abertos.filter(function (o) { return o.sit !== "atrasado" && ymd(o.prazo) === hj; }).length;
+      var nProx = abertos.length - nAtr - nHoje;
+      sumEl.innerHTML = (nAtr ? '<span class="late">' + nAtr + (nAtr === 1 ? " atrasado" : " atrasados") + "</span>" : "0 atrasados") +
+        " · " + nHoje + " para hoje · " + nProx + " nos próximos dias";
+    } else {
+      sumEl.textContent = "";
+    }
+    var ob = document.querySelector("[data-order]");
+    ob.setAttribute("aria-pressed", ordemInvertida ? "true" : "false");
+    document.querySelector("[data-order-label]").textContent = ordemInvertida ? "Ordem: mais distante primeiro" : "Ordem: mais próximo primeiro";
     document.querySelector("[data-sit-filter]").innerHTML = chips(SITUACOES, f.sit, "data-sit");
     document.querySelector("[data-status-filter]").innerHTML = chips([{ id: "", nome: "Todos" }].concat(STATUS), f.st, "data-st");
     document.querySelector("[data-date-label]").textContent = aba === "inicio" ? "Prazo de entrega" : "Data da compra";
@@ -319,7 +368,8 @@
 
   function inicio(l) {
     var grupos = {}, ordem = [];
-    l.slice().sort(function (a, b) { return a.prazo < b.prazo ? -1 : a.prazo > b.prazo ? 1 : (a.data < b.data ? 1 : -1); })
+    var dir = ordemInvertida ? -1 : 1;
+    l.slice().sort(function (a, b) { return a.prazo < b.prazo ? -dir : a.prazo > b.prazo ? dir : (a.data < b.data ? 1 : -1); })
       .forEach(function (o) { var k = ymd(o.prazo); if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(o); });
     return ordem.map(function (k, gi) {
       var g = grupos[k], p = g[0].prazo;
@@ -355,15 +405,30 @@
   }
 
   function historico(l) {
-    return '<ul class="ol">' + l.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; }).map(function (o) {
-      return '<li><button class="orow' + (o.novo ? " orow--new" : "") + '" type="button" data-open="' + o.id + '">' +
-        '<span class="orow__a"><span class="orow__name">' + A.esc(o.nome) + novo(o) + '</span><span class="orow__meta">nº ' + o.id + " · compra " + compraTxt(o.data) + ", " + hora(o.data) + " · " + A.esc(o.telefone) + "</span></span>" +
-        '<span class="orow__items">' + A.esc(itensTxt(o)) + "</span>" +
-        '<span class="orow__pay">Entrega até ' + ddmm(o.prazo) + " " + selo(o) + "</span>" +
-        '<span class="orow__total">' + totalTxt(o) + "</span>" +
-        '<span class="orow__st">' + chip(o.status) + "</span>" +
-      "</button></li>";
-    }).join("") + "</ul>";
+    var grupos = {}, ordem = [];
+    l.slice().sort(function (a, b) { return a.data < b.data ? 1 : -1; })
+      .forEach(function (o) { var k = ymd(o.data); if (!grupos[k]) { grupos[k] = []; ordem.push(k); } grupos[k].push(o); });
+    return ordem.map(function (k, gi) {
+      var g = grupos[k], d = g[0].data;
+      var rel = quando(d);
+      var rot = rel === "hoje" ? "hoje, " + SEMANA[new Date(d).getDay()] : rel === "ontem" ? "ontem, " + SEMANA[new Date(d).getDay()] : SEMANA[new Date(d).getDay()];
+      return '<section class="dg hg" aria-labelledby="hg-' + gi + '">' +
+        '<div class="dg__head"><div>' +
+          '<h2 class="dg__date" id="hg-' + gi + '"><span class="sr-only">Compras do dia </span>' + ddmm(d) + "</h2>" +
+          '<p class="dg__cap">Compras de ' + rot + ", " + ddmm(d) + " · " + g.length + (g.length === 1 ? " pedido" : " pedidos") + "</p>" +
+        "</div></div>" +
+        '<ul class="ol">' + g.map(function (o) {
+          return '<li><button class="orow' + (o.novo ? " orow--new" : "") + (o.sit === "atrasado" ? " orow--late" : "") + '" type="button" data-open="' + o.id + '">' +
+            '<span class="orow__a"><span class="orow__name">' + A.esc(o.nome) + novo(o) + '</span>' +
+              '<span class="orow__buy">Comprado em ' + ddmm(o.data) + ", " + hora(o.data) + "</span>" +
+              '<span class="orow__meta">nº ' + o.id + " · " + A.esc(o.telefone) + "</span></span>" +
+            '<span class="orow__items">' + A.esc(itensTxt(o)) + "</span>" +
+            '<span class="orow__pay">Entrega até ' + ddmm(o.prazo) + " " + selo(o) + "</span>" +
+            '<span class="orow__total">' + totalTxt(o) + "</span>" +
+            '<span class="orow__st">' + chip(o.status) + "</span>" +
+          "</button></li>";
+        }).join("") + "</ul></section>";
+    }).join("");
   }
 
   function abrir(id) {
@@ -372,7 +437,7 @@
     var m = document.getElementById("order-modal");
     m.querySelector("#order-title").textContent = "Pedido nº " + o.id;
     var row = function (k, v) { return "<dt>" + k + "</dt><dd>" + v + "</dd>"; };
-    var sitTxt = o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : o.sit === "entregue" ? "Entregue" : "No prazo";
+    var sitTxt = o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : o.sit === "enviado" ? "Enviado" : "No prazo";
     m.querySelector("[data-order-body]").innerHTML =
       (o.novo ? '<p class="demo-note">Este é o pedido que você acabou de fazer na loja de demonstração.</p>' : '<p class="demo-note">Pedido de exemplo, com dados fictícios.</p>') +
       '<dl class="od">' +
@@ -387,12 +452,51 @@
         row("Frete", A.esc(o.frete || "")) +
         row("Total", totalTxt(o)) +
         row("Pagamento", A.esc(o.pagamento)) +
+        (o.status === "enviado" ? row("Envio", envioTxt(o)) : "") +
       "</dl>" +
+      '<div class="od__envio" data-envio-form hidden></div>' +
       '<fieldset class="od__status"><legend>Status do pedido</legend><div class="seg" role="group" aria-label="Mudar status">' +
         STATUS.map(function (s) { return '<button type="button" class="seg__b" data-set="' + s.id + '" data-id="' + o.id + '" aria-pressed="' + (o.status === s.id) + '">' + s.nome + "</button>"; }).join("") +
       '</div><p class="help">Na demonstração, o status fica guardado só neste navegador.</p></fieldset>' +
       '<a class="btn btn--block" href="' + waComprador(o) + '" target="_blank" rel="noopener">' + A.icons.wa + "Chamar no WhatsApp</a>";
     A.openModal(m);
+  }
+
+  function envioTxt(o) {
+    if (entregaLocal(o)) return "Entrega local, feita pela loja";
+    if (!o.rastreio) return 'Sem código de rastreio <button class="link link--quiet" type="button" data-rastreio-edit="' + o.id + '">Informar código</button>';
+    return '<span class="mono">' + A.esc(o.rastreio) + "</span><br>" +
+      '<a class="btn btn--sm btn--ghost od__track" href="' + URL_RASTREIO + encodeURIComponent(o.rastreio) + '" target="_blank" rel="noopener">Rastrear nos Correios<span class="sr-only"> (abre em nova aba)</span></a>' +
+      ' <button class="link link--quiet" type="button" data-rastreio-edit="' + o.id + '">Trocar código</button>';
+  }
+  /* Pede o código (opcional) antes de marcar como Enviado; na entrega local, marca direto */
+  function pedirEnvio(id, editando) {
+    var o = pedidos().filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    if (entregaLocal(o) && !editando) { salvarStatus(id, "enviado"); render(); abrir(id); return; }
+    var box = document.querySelector("[data-envio-form]");
+    box.hidden = false;
+    box.innerHTML =
+      '<p class="od__envio-t">' + (editando ? "Código de rastreio" : "Marcar como enviado") + "</p>" +
+      '<div class="field"><label for="rastreio-cod">Código de rastreio dos Correios (opcional)</label>' +
+        '<input id="rastreio-cod" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="AA123456789BR" value="' + A.esc(o.rastreio || "") + '" aria-describedby="rastreio-h rastreio-e">' +
+        '<span class="help" id="rastreio-h">2 letras, 9 números e 2 letras. Dá para informar depois.</span>' +
+        '<span class="err" id="rastreio-e">O código tem 13 caracteres, como AA123456789BR.</span></div>' +
+      '<div class="od__envio-b"><button class="btn btn--sm" type="button" data-envio-ok="' + id + '">' + (editando ? "Salvar código" : "Marcar como enviado") + '</button>' +
+      '<button class="btn btn--sm btn--light" type="button" data-envio-cancel>Cancelar</button></div>';
+    var inp = box.querySelector("#rastreio-cod");
+    inp.addEventListener("input", function () { var v = mascaraRastreio(inp.value); if (v !== inp.value) inp.value = v; A.mark(inp, false); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); box.querySelector("[data-envio-ok]").click(); } });
+    inp.focus();
+  }
+  function confirmarEnvio(id) {
+    var inp = document.getElementById("rastreio-cod");
+    var v = mascaraRastreio(inp.value);
+    if (v && !rastreioValido(v)) { A.mark(inp, true); inp.focus(); return; }
+    salvarRastreio(id, v);
+    salvarStatus(id, "enviado");
+    render();
+    abrir(id);
   }
 
   function exportar() {
@@ -410,6 +514,14 @@
     a.href = url; a.download = "clientes-exemplo-aero-otica.csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function filtroInicial(a) { return { sit: a === "inicio" ? "aberto" : "", st: "", de: "", ate: "", q: "" }; }
+  /* Histórico sempre abre com Situação "Todos" e Status "Todos", venha de onde vier */
+  function irPara(a) {
+    if (a === "historico") F.historico = filtroInicial("historico");
+    aba = a;
+    render();
   }
 
   function entrar(on) {
@@ -434,18 +546,25 @@
         render(); return;
       }
       var tb = e.target.closest("[data-tab]");
-      if (tb) { aba = tb.getAttribute("data-tab"); render(); tb.focus(); return; }
+      if (tb) { irPara(tb.getAttribute("data-tab")); tb.focus(); return; }
+      if (e.target.closest("[data-order]")) { ordemInvertida = !ordemInvertida; render(); document.querySelector("[data-order]").focus(); return; }
+      var re = e.target.closest("[data-rastreio-edit]");
+      if (re) { pedirEnvio(re.getAttribute("data-rastreio-edit"), true); return; }
+      var eo = e.target.closest("[data-envio-ok]");
+      if (eo) { confirmarEnvio(eo.getAttribute("data-envio-ok")); return; }
+      if (e.target.closest("[data-envio-cancel]")) { var bx = document.querySelector("[data-envio-form]"); bx.hidden = true; bx.innerHTML = ""; return; }
       var si = e.target.closest("[data-sit]");
       if (si) { F[aba].sit = si.getAttribute("data-sit"); render(); return; }
       var st = e.target.closest("[data-st]");
       if (st) { F[aba].st = st.getAttribute("data-st"); render(); return; }
-      if (e.target.closest("[data-clear-filters]")) { F[aba] = { sit: aba === "inicio" ? "aberto" : "", st: "", de: "", ate: "", q: "" }; render(); return; }
+      if (e.target.closest("[data-clear-filters]")) { F[aba] = filtroInicial(aba); render(); return; }
       var sc = e.target.closest("[data-scroll]");
       if (sc) { var t = sc.closest(".dg").querySelector(".dg__track"); var suave = !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); t.scrollBy({ left: +sc.getAttribute("data-scroll") * t.clientWidth * 0.85, behavior: suave ? "smooth" : "auto" }); return; }
       var op = e.target.closest("[data-open]");
       if (op) { abrir(op.getAttribute("data-open")); return; }
       var s = e.target.closest("[data-set]");
       if (s) {
+        if (s.getAttribute("data-set") === "enviado" && s.getAttribute("aria-pressed") !== "true") { pedirEnvio(s.getAttribute("data-id"), false); return; }
         salvarStatus(s.getAttribute("data-id"), s.getAttribute("data-set"));
         s.parentNode.querySelectorAll("[data-set]").forEach(function (b) { b.setAttribute("aria-pressed", b === s ? "true" : "false"); });
         render();
@@ -466,7 +585,7 @@
       var tb = e.target.closest && e.target.closest("[data-tab]");
       if (!tb || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
       var ord = ["inicio", "historico", "estoque"], ix = ord.indexOf(aba);
-      aba = ord[(ix + (e.key === "ArrowRight" ? 1 : 2)) % 3]; render();
+      irPara(ord[(ix + (e.key === "ArrowRight" ? 1 : 2)) % 3]);
       document.querySelector('[data-tab="' + aba + '"]').focus();
     });
     var rt;

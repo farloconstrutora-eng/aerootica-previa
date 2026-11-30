@@ -786,8 +786,9 @@ html[data-theme="atual"] .on-dark :focus-visible, html[data-theme="atual"] .site
 .pdate input:focus, .psearch input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 @media (max-width: 560px) { .pdates { flex: 1 1 100%; flex-wrap: nowrap; } .pdate { flex: 1 1 0; min-width: 0; } .pdate input { width: 100%; } }
 
-.late { display: inline-flex; align-items: center; min-height: 22px; padding: 0 .55rem; border-radius: 99px; background: var(--ink); color: var(--bg); font-size: .66rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; }
-html[data-theme="atual"] .late, html[data-theme="dourado"] .late { background: var(--accent-text); color: #fff; }
+/* v5: vermelho de alerta, a ÚNICA cor de alerta do painel (atrasado e prazo vencido). Branco sobre #b42318 = 6,5:1 (AA). Igual nos 3 temas. */
+.late { display: inline-flex; align-items: center; gap: .3rem; min-height: 24px; padding: 0 .6rem; border-radius: 99px; background: #b42318; color: #fff; font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; }
+.late::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; flex: none; }
 .stat--late .stat__n { color: var(--accent-text); }
 
 /* Grupos pelo prazo de entrega (aba Início) */
@@ -813,7 +814,7 @@ html[data-theme="atual"] .late, html[data-theme="dourado"] .late { background: v
   transition: border-color .2s var(--ease);
 }
 .dcard:hover { border-color: var(--line-2); }
-.dcard--late { border-color: var(--accent-text); }
+.dcard--late, .orow--late { border-color: #b42318; box-shadow: inset 3px 0 0 #b42318; }
 .dcard--new { border-color: var(--accent); }
 .dcard__top { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .dcard__name { font-family: var(--serif); font-size: 1.35rem; line-height: 1.15; margin-right: .2rem; }
@@ -821,7 +822,33 @@ html[data-theme="atual"] .late, html[data-theme="dourado"] .late { background: v
 .dcard__foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .25rem; }
 .dcard__meta { font-size: .78rem; color: var(--mute); }
 .orow__pay .late { margin-left: .35rem; }
-@media (min-width: 900px) { .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.stat--alert .stat__n { color: #b42318; }
+html[data-theme="atual"] .stat--alert .stat__n { color: #b42318; }
+
+/* v5: cabeçalho de cada aba do painel (título, frase, resumo e botão de ordem) */
+.ptab-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 1.5rem; margin: 1rem 0 1.25rem; }
+.ptab-head__txt { display: grid; gap: .25rem; min-width: 0; }
+.ptab-title { font-family: var(--serif); font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem); line-height: 1.1; }
+.ptab-head .ptab-help { margin: 0; color: var(--ink-2); font-size: .92rem; }
+.ptab-sum { font-size: .85rem; color: var(--mute); display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.ptab-sum:empty { display: none; }
+.ptab-order { gap: .5rem; }
+.ptab-order .ico { width: 16px; height: 16px; }
+.ptab-order[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* v5: Histórico agrupado pela data da compra */
+.hg .ol { margin: 0; }
+.orow__buy { font-size: .9rem; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* v5: envio e rastreio no detalhe do pedido */
+.od__envio { border: 1px solid var(--line-2); border-radius: var(--radius); padding: 1rem; margin: 0 0 1.25rem; display: grid; gap: .75rem; background: var(--paper); }
+.od__envio-t { font-weight: 500; }
+.od__envio-b { display: flex; flex-wrap: wrap; gap: .5rem; }
+.od__envio input { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.od__track { margin-top: .5rem; }
+.od dd .link--quiet { margin-left: .75rem; }
+.mono { font-family: ui-monospace, Consolas, monospace; letter-spacing: .04em; }
 
 /* ===== v4: estoque na loja e no painel ===== */
 .stock-tag {

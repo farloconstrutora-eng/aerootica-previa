@@ -75,11 +75,18 @@
         <ul class="stats" data-stats></ul>
 
         <div class="ptabs" role="tablist" aria-label="Visão do painel">
-          <button class="ptab" type="button" role="tab" id="tab-inicio" aria-controls="painel-lista" aria-selected="true" data-tab="inicio">Início</button>
+          <button class="ptab" type="button" role="tab" id="tab-inicio" aria-controls="painel-lista" aria-selected="true" data-tab="inicio">Entregas</button>
           <button class="ptab" type="button" role="tab" id="tab-historico" aria-controls="painel-lista" aria-selected="false" data-tab="historico">Histórico</button>
           <button class="ptab" type="button" role="tab" id="tab-estoque" aria-controls="painel-estoque" aria-selected="false" data-tab="estoque">Estoque</button>
         </div>
-        <p class="ptab-help" data-tab-help></p>
+        <div class="ptab-head">
+          <div class="ptab-head__txt">
+            <h2 class="ptab-title" data-tab-title>Entregas</h2>
+            <p class="ptab-help" data-tab-help></p>
+            <p class="ptab-sum" data-tab-sum></p>
+          </div>
+          <button class="btn btn--sm btn--ghost ptab-order" type="button" data-order aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span data-order-label>Ordem: mais próximo primeiro</span></button>
+        </div>
 
         <div data-orders-wrap>
         <div class="pfilters">
