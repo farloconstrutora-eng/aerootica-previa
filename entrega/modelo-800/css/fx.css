@@ -1,0 +1,10 @@
+/* Aero Ótica — apoio às animações leves (etapa 7, FARLO-56). O movimento fica em js/fx/fx.js.
+   Sem JS, este arquivo não esconde nada: tudo aparece parado, como antes. */
+
+/* O número de notificações pulsa com transform, que não age em elemento inline */
+[data-not-tab] { display: inline-block; }
+
+/* Movimento reduzido: o aero.css já zera as animações de CSS (gaveta e modal); o fx.js não anima nada */
+@media (prefers-reduced-motion: reduce) {
+  [data-not-tab] { transform: none !important; }
+}

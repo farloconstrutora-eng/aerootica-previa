@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR" data-base="../">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className+=" js";</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel | Aero Ótica</title>
+  <meta name="description" content="Painel da loja Aero Ótica: pedidos, produtos, clientes e notificações.">
+  <!-- Área da loja: nunca indexar. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23111'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='40' fill='%23fff' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/css/aero.css">
+  <link rel="stylesheet" href="css/fx.css">
+</head>
+<body class="admin">
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <header class="site-header admin-header">
+    <div class="wrap site-header__in">
+      <a class="brand" href="index.html" aria-label="Aero Ótica, voltar à loja">Aero Ótica</a>
+      <div class="header-actions">
+        <span class="tag-demo admin-badge">Painel</span>
+        <a class="btn btn--sm btn--ghost admin-shop" href="index.html" aria-label="Ver a loja"><span class="hide-sm">Ver a loja</span><span class="show-sm" aria-hidden="true">Loja</span></a>
+        <button class="btn btn--sm btn--light admin-out" type="button" data-logout hidden>Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="conteudo" class="admin-main">
+    <noscript><div class="wrap"><div class="noscript-box"><p>O painel precisa do JavaScript ligado.</p></div></div></noscript>
+
+    <!-- Porta de entrada (spec §3): quem barra é o servidor (401/403); aqui só mostramos o aviso certo. -->
+    <section class="login gate" data-gate aria-labelledby="gate-title">
+      <div class="login__card gate__card" data-gate-card>
+        <p class="eyebrow">Área da loja</p>
+        <h1 id="gate-title" class="title gate__title" tabindex="-1" data-gate-title hidden></h1>
+        <p class="gate__txt" data-gate-txt role="status">Verificando o seu acesso…</p>
+        <div class="gate__acts" data-gate-acts></div>
+      </div>
+    </section>
+
+    <section class="dash" data-dash hidden aria-labelledby="dash-title">
+      <div class="wrap">
+        <div class="dash__head">
+          <div>
+            <p class="eyebrow">Área da loja</p>
+            <h1 id="dash-title" class="title" tabindex="-1">Painel da loja</h1>
+            <p class="demo-note" data-demo-note hidden>Modo de demonstração: pedidos, produtos e clientes fictícios, guardados só neste navegador.</p>
+          </div>
+        </div>
+
+        <div class="ptabs" role="tablist" aria-label="Partes do painel">
+          <button class="ptab" type="button" role="tab" id="tab-inicio" aria-controls="painel-lista" aria-selected="true" data-tab="inicio">Entregas</button>
+          <button class="ptab" type="button" role="tab" id="tab-historico" aria-controls="painel-lista" aria-selected="false" tabindex="-1" data-tab="historico">Histórico</button>
+          <button class="ptab" type="button" role="tab" id="tab-produtos" aria-controls="painel-produtos" aria-selected="false" tabindex="-1" data-tab="produtos">Produtos</button>
+          <button class="ptab" type="button" role="tab" id="tab-clientes" aria-controls="painel-clientes" aria-selected="false" tabindex="-1" data-tab="clientes">Clientes</button>
+          <button class="ptab" type="button" role="tab" id="tab-notificacoes" aria-controls="painel-notificacoes" aria-selected="false" tabindex="-1" data-tab="notificacoes"><span aria-hidden="true" data-not-tab>Notificações</span><span class="sr-only" data-not-tab-sr>Notificações</span></button>
+        </div>
+        <div class="ptab-head">
+          <div class="ptab-head__txt">
+            <h2 class="ptab-title" data-tab-title>Entregas</h2>
+            <p class="ptab-help" data-tab-help></p>
+            <p class="ptab-sum" data-tab-sum></p>
+          </div>
+          <button class="btn btn--sm btn--ghost ptab-order" type="button" data-order aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span data-order-label>Ordem: mais próximo primeiro</span></button>
+          <button class="btn btn--sm" type="button" data-prod-new hidden>Novo produto</button>
+          <button class="btn btn--sm btn--ghost" type="button" data-not-all hidden>Marcar todas como lidas</button>
+        </div>
+        <p class="pmsg" role="status" data-tab-msg></p>
+
+        <!-- Entregas e Histórico (demo v5), agora com os pedidos do AeroAPI.admin.pedidos -->
+        <div data-orders-wrap>
+          <ul class="stats" data-stats></ul>
+          <div class="pfilters" data-orders-filters>
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-sit">Situação</span>
+              <div class="tabs" role="group" aria-labelledby="f-sit" data-sit-filter></div>
+            </div>
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-st">Status</span>
+              <div class="tabs" role="group" aria-labelledby="f-st" data-status-filter></div>
+            </div>
+            <div class="pfilter pfilter--row">
+              <fieldset class="pdates">
+                <legend class="pfilter__l" data-date-label>Prazo de entrega</legend>
+                <label class="pdate"><span>De</span><input type="date" data-date-de></label>
+                <label class="pdate"><span>Até</span><input type="date" data-date-ate></label>
+              </fieldset>
+              <label class="psearch" data-search-wrap hidden><span class="pfilter__l">Buscar</span><input type="search" placeholder="Nome, telefone, item, nº do pedido ou endereço" data-search autocomplete="off"></label>
+              <button class="link link--quiet" type="button" data-clear-filters>Limpar filtros</button>
+            </div>
+          </div>
+          <p class="result-count" data-count aria-live="polite"></p>
+          <div id="painel-lista" role="tabpanel" aria-labelledby="tab-inicio" data-orders></div>
+        </div>
+
+        <!-- Produtos (substitui a aba Estoque): js/produtos.js -->
+        <section id="painel-produtos" role="tabpanel" aria-labelledby="tab-produtos" data-prod-wrap hidden>
+          <ul class="stats stats--prod" data-prod-stats></ul>
+          <div class="pfilters" data-prod-filters hidden>
+            <div class="pfilter pfilter--row">
+              <label class="psearch"><span class="pfilter__l">Buscar produto</span><input type="search" placeholder="Nome ou marca" data-prod-search autocomplete="off"></label>
+            </div>
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-prod">Mostrar</span>
+              <div class="tabs" role="group" aria-labelledby="f-prod" aria-describedby="f-prod-h" data-prod-filter></div>
+              <p class="pfilter__h" id="f-prod-h">Acabando: peças com 1 ou 2 no estoque.</p>
+            </div>
+          </div>
+          <p class="result-count" data-prod-count aria-live="polite"></p>
+          <div data-prod-list></div>
+        </section>
+
+        <!-- Clientes (FARLO-50, agora pelo AeroAPI.admin): js/clientes.js. Sem exportar planilha, sem CPF e sem dados de cartão (LGPD). -->
+        <section id="painel-clientes" role="tabpanel" aria-labelledby="tab-clientes" data-cli-wrap hidden>
+          <ul class="stats stats--cli" data-cli-stats></ul>
+          <div class="pfilters cfilters" data-cli-filters hidden>
+            <div class="pfilter pfilter--row">
+              <label class="psearch"><span class="pfilter__l">Buscar cliente</span><input type="search" placeholder="Nome, e-mail ou telefone" data-cli-search autocomplete="off"></label>
+              <label class="psort"><span class="pfilter__l">Ordenar por</span><select data-cli-ord></select></label>
+            </div>
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-cli-reg">Onde mora</span>
+              <div class="tabs" role="group" aria-labelledby="f-cli-reg" data-cli-reg></div>
+            </div>
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-cli-comp">Última compra</span>
+              <div class="tabs" role="group" aria-labelledby="f-cli-comp" data-cli-comp></div>
+            </div>
+            <div class="pfilter" data-cli-tagbox hidden>
+              <span class="pfilter__l" id="f-cli-tag">Etiqueta</span>
+              <div class="tabs" role="group" aria-labelledby="f-cli-tag" data-cli-tag></div>
+            </div>
+          </div>
+          <p class="result-count" data-cli-count aria-live="polite"></p>
+          <div class="chead" data-cli-head hidden aria-hidden="true"><span>Nome</span><span>Telefone</span><span>Cidade</span><span>Pedidos</span><span>Total gasto</span><span>Último pedido</span></div>
+          <div data-cli-list></div>
+        </section>
+
+        <!-- Notificações: pedido pago (webhook do Asaas) e estoque baixo -->
+        <section id="painel-notificacoes" role="tabpanel" aria-labelledby="tab-notificacoes" data-not-wrap hidden>
+          <div class="pfilters">
+            <div class="pfilter">
+              <span class="pfilter__l" id="f-not">Mostrar</span>
+              <div class="tabs" role="group" aria-labelledby="f-not" data-not-filter></div>
+            </div>
+          </div>
+          <div data-not-list></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="order-modal" class="drawer" hidden>
+    <div class="drawer__backdrop" data-close></div>
+    <aside class="drawer__panel drawer__panel--wide" role="dialog" aria-modal="true" aria-labelledby="order-title">
+      <div class="drawer__head">
+        <h2 id="order-title">Pedido</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="drawer__body" data-order-body></div>
+    </aside>
+  </div>
+
+  <div id="client-modal" class="drawer" hidden>
+    <div class="drawer__backdrop" data-close></div>
+    <aside class="drawer__panel drawer__panel--wide drawer__panel--client" role="dialog" aria-modal="true" aria-labelledby="client-title">
+      <div class="drawer__head">
+        <h2 id="client-title">Cliente</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Fechar ficha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="drawer__body" data-client-body></div>
+    </aside>
+  </div>
+
+  <div id="product-modal" class="drawer" hidden>
+    <div class="drawer__backdrop" data-close></div>
+    <aside class="drawer__panel drawer__panel--wide" role="dialog" aria-modal="true" aria-labelledby="product-title">
+      <div class="drawer__head">
+        <h2 id="product-title">Novo produto</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="drawer__body" data-product-body></div>
+    </aside>
+  </div>
+
+  <!-- Confirmação (cancelar pedido, apagar produto, remover foto) -->
+  <div id="confirm-modal" class="modal" hidden>
+    <div class="modal__backdrop" data-confirm-no></div>
+    <div class="modal__panel confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-txt">
+      <h2 id="confirm-title" data-confirm-title></h2>
+      <p class="modal__sub" id="confirm-txt" data-confirm-txt></p>
+      <p class="confirm__err" role="alert" data-confirm-err></p>
+      <div class="confirm__acts">
+        <button class="btn btn--danger" type="button" data-confirm-yes></button>
+        <button class="btn btn--light" type="button" data-confirm-no>Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- data/produtos.js: só a semente do modo demo do api.js (produtos de exemplo); com o servidor no ar, sai -->
+  <script src="../data/produtos.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/aero.js"></script>
+  <script src="js/clientes.js"></script>
+  <script src="js/produtos.js"></script>
+  <script src="js/painel.js"></script>
+  <script src="js/fx/fx.js"></script>
+</body>
+</html>

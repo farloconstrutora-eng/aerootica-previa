@@ -1,0 +1,527 @@
+/* Aero Ótica — única porta do front para o servidor. Contrato: docs/contrato-api.md.
+ * Com window.AERO_API_BASE definido (ex.: "https://api.dominio.com.br"), fala com o servidor de verdade.
+ * Sem ele, roda o MODO DEMO: dados fictícios no localStorage deste navegador, para as telas funcionarem sem back-end
+ * (inclusive por file://). Toda função devolve uma Promise. Erro = AeroAPI.Erro { status, codigo, mensagem, campos }.
+ * Dinheiro em centavos. PROVISÓRIO [EXEMPLO]: produtos, contas e pedidos do modo demo são fictícios. */
+(function () {
+  "use strict";
+
+  function Erro(status, codigo, mensagem, campos) {
+    this.name = "AeroAPIErro";
+    this.status = status; this.codigo = codigo; this.mensagem = mensagem; this.campos = campos || null;
+    this.message = mensagem;
+  }
+  Erro.prototype = Object.create(Error.prototype);
+
+  /* ---------- Servidor de verdade ---------- */
+  function http(metodo, rota, corpo) {
+    var base = String(window.AERO_API_BASE).replace(/\/$/, "");
+    var op = { method: metodo, credentials: "include", headers: { Accept: "application/json" } };
+    if (corpo instanceof FormData) op.body = corpo;
+    else if (corpo !== undefined) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(corpo); }
+    return fetch(base + rota, op).then(function (r) {
+      if (r.status === 204) return null;
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok) return j;
+        var e = (j && j.erro) || {};
+        throw new Erro(r.status, e.codigo || "erro_interno", e.mensagem || "Não deu certo. Tente de novo.", e.campos);
+      });
+    }, function () {
+      throw new Erro(0, "sem_conexao", "Sem conexão com o servidor. Confira a internet e tente de novo.");
+    });
+  }
+
+  function qs(o) {
+    var p = [];
+    for (var k in o) if (o[k] !== undefined && o[k] !== null && o[k] !== "") p.push(encodeURIComponent(k) + "=" + encodeURIComponent(o[k]));
+    return p.length ? "?" + p.join("&") : "";
+  }
+
+  var real = {
+    auth: {
+      cadastro: function (d) { return http("POST", "/auth/cadastro", d); },
+      login: function (email, senha) { return http("POST", "/auth/login", { email: email, senha: senha }); },
+      logout: function () { return http("POST", "/auth/logout"); },
+      me: function () { return http("GET", "/auth/me"); },
+      esqueci: function (email) { return http("POST", "/auth/senha/esqueci", { email: email }); },
+      redefinir: function (token, senha) { return http("POST", "/auth/senha/redefinir", { token: token, senha: senha }); }
+    },
+    conta: {
+      get: function () { return http("GET", "/conta"); },
+      salvar: function (d) { return http("PATCH", "/conta", d); },
+      pedidos: function (f) { return http("GET", "/conta/pedidos" + qs(f || {})); },
+      pedido: function (id) { return http("GET", "/conta/pedidos/" + encodeURIComponent(id)); }
+    },
+    loja: {
+      produtos: function (f) { return http("GET", "/produtos" + qs(f || {})); },
+      produto: function (id) { return http("GET", "/produtos/" + encodeURIComponent(id)); },
+      frete: function (cep) { return http("GET", "/frete" + qs({ cep: cep })); }
+    },
+    pedidos: {
+      criar: function (d) { return http("POST", "/pedidos", d); },
+      pagar: function (id, d) { return http("POST", "/pedidos/" + encodeURIComponent(id) + "/pagamento", d); },
+      get: function (id) { return http("GET", "/pedidos/" + encodeURIComponent(id)); }
+    },
+    admin: {
+      pedidos: function (f) { return http("GET", "/admin/pedidos" + qs(f || {})); },
+      pedido: function (id) { return http("GET", "/admin/pedidos/" + encodeURIComponent(id)); },
+      atualizarPedido: function (id, d) { return http("PATCH", "/admin/pedidos/" + encodeURIComponent(id), d); },
+      produtos: function (f) { return http("GET", "/admin/produtos" + qs(f || {})); },
+      criarProduto: function (d) { return http("POST", "/admin/produtos", d); },
+      salvarProduto: function (id, d) { return http("PATCH", "/admin/produtos/" + encodeURIComponent(id), d); },
+      apagarProduto: function (id) { return http("DELETE", "/admin/produtos/" + encodeURIComponent(id)); },
+      enviarFoto: function (id, arquivo) { var f = new FormData(); f.append("foto", arquivo); return http("POST", "/admin/produtos/" + encodeURIComponent(id) + "/fotos", f); },
+      apagarFoto: function (id, i) { return http("DELETE", "/admin/produtos/" + encodeURIComponent(id) + "/fotos/" + i); },
+      ajustarEstoque: function (id, ajuste, motivo) { return http("POST", "/admin/produtos/" + encodeURIComponent(id) + "/estoque", { ajuste: ajuste, motivo: motivo }); },
+      clientes: function (f) { return http("GET", "/admin/clientes" + qs(f || {})); },
+      resumoClientes: function () { return http("GET", "/admin/clientes/resumo"); },
+      cliente: function (id) { return http("GET", "/admin/clientes/" + encodeURIComponent(id)); },
+      salvarCliente: function (id, d) { return http("PATCH", "/admin/clientes/" + encodeURIComponent(id), d); },
+      etiquetasClientes: function () { return http("GET", "/admin/clientes/etiquetas"); },
+      notificacoes: function (f) { return http("GET", "/admin/notificacoes" + qs(f || {})); },
+      resumoNotificacoes: function () { return http("GET", "/admin/notificacoes/resumo"); },
+      marcarLida: function (id) { return http("POST", "/admin/notificacoes/" + encodeURIComponent(id) + "/lida"); },
+      marcarTodasLidas: function () { return http("POST", "/admin/notificacoes/lidas"); }
+    }
+  };
+
+  /* ---------- Modo demo (dados fictícios no navegador) ---------- */
+  var P = "aero-api-";
+  var mem = {};
+  function ler(k, def) {
+    try { var v = localStorage.getItem(P + k); return v == null ? def : JSON.parse(v); }
+    catch (e) { return mem[k] !== undefined ? mem[k] : def; }
+  }
+  function gravar(k, v) {
+    mem[k] = v;
+    try { localStorage.setItem(P + k, JSON.stringify(v)); } catch (e) { /* sem armazenamento: vale só nesta página */ }
+  }
+  function copia(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
+  function agora() { return new Date().toISOString(); }
+  function idNovo(pre) { return pre + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+  function digitos(s) { return String(s || "").replace(/\D/g, ""); }
+  function falha(status, codigo, mensagem, campos) { return new Erro(status, codigo, mensagem, campos); }
+  function resposta(fn) {
+    return new Promise(function (ok, nok) {
+      setTimeout(function () { try { ok(copia(fn())); } catch (e) { nok(e instanceof Erro ? e : falha(500, "erro_interno", String(e && e.message || e))); } }, 300);
+    });
+  }
+  function pagina(lista, f) {
+    var pg = Math.max(1, +(f && f.pagina) || 1), pp = Math.max(1, +(f && f.porPagina) || 20);
+    return { itens: lista.slice((pg - 1) * pp, pg * pp), total: lista.length, pagina: pg, porPagina: pp };
+  }
+  function sem(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  function diasUteis(n) {
+    var d = new Date(); d.setHours(12, 0, 0, 0);
+    while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; }
+    return d.toISOString().slice(0, 10);
+  }
+  function diasAtras(n) { var d = new Date(Date.now() - n * 864e5); return d.toISOString(); }
+
+  function semear() {
+    if (ler("versao", 0) === 2) return;
+    var base = (window.AERO_PRODUTOS || []);
+    /* PROVISÓRIO [EXEMPLO]: estoque inicial da demo (p03, p08 e p14 esgotados; alguns com 1 ou 2) */
+    var est = window.AERO_ESTOQUE_INICIAL || { p01: 6, p02: 4, p03: 0, p04: 8, p05: 2, p06: 5, p07: 1, p08: 0, p09: 3, p10: 2,
+      p11: 7, p12: 1, p13: 4, p14: 0, p15: 5, p16: 3, p17: 6, p18: 2, p19: 1, p20: 4 };
+    var produtos = base.map(function (p) {
+      return { id: p.id, nome: p.nome, categoria: p.categoria, linha: p.linha, marca: null, preco: Math.round(p.preco * 100),
+        descricao: p.desc || "", fotos: [], estoque: est[p.id] != null ? est[p.id] : 5, ativo: true, criadoEm: diasAtras(30), atualizadoEm: diasAtras(30) };
+    });
+    var end = { cep: "74000000", rua: "Rua Exemplo", numero: "100", complemento: "", bairro: "Setor Exemplo", cidade: "Goiânia", uf: "GO" };
+    var usuarios = [
+      { id: "u_admin", nome: "Admin (exemplo)", email: "admin@exemplo.com", senha: "demo1234", telefone: "62900000000", nascimento: null, cpf: null, papel: "admin", endereco: null, aceiteLgpdEm: diasAtras(30), criadoEm: diasAtras(30) },
+      { id: "u_1", nome: "Cliente Exemplo", email: "cliente@exemplo.com", senha: "demo1234", telefone: "62911111111", nascimento: "1990-05-14", cpf: "12345678909", papel: "cliente", endereco: end, aceitaNovidades: true, etiquetas: ["VIP"], observacoes: "Prefere receber à tarde. [EXEMPLO]", aceiteLgpdEm: diasAtras(20), criadoEm: diasAtras(20) },
+      { id: "u_2", nome: "Ana Exemplo", email: "ana@exemplo.com", senha: "demo1234", telefone: "62922222222", nascimento: null, cpf: null, papel: "cliente", endereco: { cep: "01000000", rua: "Av. Exemplo", numero: "50", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" }, aceiteLgpdEm: diasAtras(10), criadoEm: diasAtras(10) }
+    ];
+    function ped(num, u, dias, status, itens, tipo, rastreio) {
+      var sub = itens.reduce(function (s, i) { return s + i.quantidade * i.precoUnit; }, 0);
+      var hist = [{ status: "aguardando_pagamento", em: diasAtras(dias) }, { status: "pago", em: diasAtras(dias) }];
+      if (status === "separado" || status === "enviado") hist.push({ status: "separado", em: diasAtras(Math.max(0, dias - 1)) });
+      if (status === "enviado") hist.push({ status: "enviado", em: diasAtras(Math.max(0, dias - 2)) });
+      return { id: "o_" + num, numero: String(num), criadoEm: diasAtras(dias), status: status,
+        cliente: { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, nascimento: u.nascimento },
+        entrega: Object.assign({}, u.endereco, { tipo: tipo, prazo: diasUteis(tipo === "local" ? 2 : 7), rastreio: rastreio || null }),
+        itens: itens, subtotal: sub, frete: tipo === "local" ? 0 : null, total: sub,
+        pagamento: { metodo: num % 2 ? "pix" : "cartao", parcelas: num % 2 ? 1 : 3, status: "confirmado", pagoEm: diasAtras(dias) },
+        historico: hist };
+    }
+    function it(id, q) { var p = produtos.filter(function (x) { return x.id === id; })[0]; return { produtoId: id, nome: p ? p.nome : id, quantidade: q, precoUnit: p ? p.preco : 0 }; }
+    var pedidos = produtos.length ? [
+      ped(100104, usuarios[1], 0, "pago", [it("p01", 1)], "local"),
+      ped(100103, usuarios[2], 1, "separado", [it("p05", 1), it("p09", 1)], "correio"),
+      ped(100102, usuarios[1], 4, "enviado", [it("p11", 1)], "local"),
+      ped(100101, usuarios[2], 9, "enviado", [it("p02", 2)], "correio", "AA123456789BR")
+    ] : [];
+    var notificacoes = pedidos.filter(function (o) { return o.status === "pago"; }).map(function (o) {
+      return notif(o);
+    });
+    gravar("produtos", produtos); gravar("usuarios", usuarios); gravar("pedidos", pedidos);
+    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 2);
+  }
+  function fmt(c) { return "R$ " + (c / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function notif(o) {
+    return { id: idNovo("n_"), tipo: "pedido_pago", titulo: "Pedido nº " + o.numero + " pago",
+      texto: o.cliente.nome + " · " + fmt(o.total) + (o.frete === null ? " + frete" : "") + " · " + (o.pagamento.metodo === "pix" ? "Pix" : "Cartão"),
+      pedidoId: o.id, criadaEm: agora(), lida: false };
+  }
+  function publico(u) { if (!u) return u; var c = copia(u); delete c.senha; return c; }
+  function sessao() {
+    var id = ler("sessao", null); if (!id) return null;
+    return ler("usuarios", []).filter(function (u) { return u.id === id; })[0] || null;
+  }
+  function exigeLogin() { var u = sessao(); if (!u) throw falha(401, "nao_autenticado", "Entre na sua conta para continuar."); return u; }
+  function exigeAdmin() { var u = exigeLogin(); if (u.papel !== "admin") throw falha(403, "sem_permissao", "Esta conta não tem acesso ao painel."); return u; }
+  function salvarLista(k, lista, obj) {
+    for (var i = 0; i < lista.length; i++) if (lista[i].id === obj.id) { lista[i] = obj; gravar(k, lista); return obj; }
+    lista.unshift(obj); gravar(k, lista); return obj;
+  }
+  function acha(k, id, msg) {
+    var o = ler(k, []).filter(function (x) { return x.id === id; })[0];
+    if (!o) throw falha(404, "nao_encontrado", msg || "Não encontrado.");
+    return o;
+  }
+  function regiaoLocal(cep) {
+    /* PROVISÓRIO [EXEMPLO]: "Goiânia e região" = CEP 74000-000 a 76799-999 (GO). A região real vem da cliente. */
+    var n = +digitos(cep).slice(0, 5); return n >= 74000 && n <= 76799;
+  }
+  function fretePara(cep) {
+    var d = digitos(cep);
+    if (d.length !== 8) throw falha(422, "validacao", "CEP inválido.", { cep: "Informe os 8 números do CEP." });
+    var local = regiaoLocal(d);
+    return { tipo: local ? "local" : "correio", valor: local ? 0 : null, prazoDias: local ? 2 : 7, cidade: local ? "Goiânia" : null, uf: local ? "GO" : null };
+  }
+  function validarCadastro(d) {
+    var c = {};
+    if (!d.nome || String(d.nome).trim().length < 3) c.nome = "Informe seu nome.";
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email || "")) c.email = "E-mail inválido.";
+    if (!d.senha || String(d.senha).length < 8) c.senha = "Use pelo menos 8 caracteres.";
+    var t = digitos(d.telefone); if (t.length < 10 || t.length > 11) c.telefone = "Telefone com DDD.";
+    if (!d.aceiteLgpd) c.aceiteLgpd = "É preciso aceitar a política de privacidade.";
+    if (Object.keys(c).length) throw falha(422, "validacao", "Confira os campos marcados.", c);
+  }
+  var ORDEM = ["pago", "separado", "enviado"];
+  function devolveEstoque(o) {
+    var ps = ler("produtos", []);
+    o.itens.forEach(function (i) { ps.forEach(function (p) { if (p.id === i.produtoId) p.estoque += i.quantidade; }); });
+    gravar("produtos", ps);
+  }
+  function confirmarPagamento(id) {
+    var lista = ler("pedidos", []);
+    var o = lista.filter(function (x) { return x.id === id; })[0];
+    if (!o || o.status !== "aguardando_pagamento") return;
+    o.status = "pago"; o.pagamento.status = "confirmado"; o.pagamento.pagoEm = agora();
+    o.historico.push({ status: "pago", em: agora() });
+    salvarLista("pedidos", lista, o);
+    var ns = ler("notificacoes", []); ns.unshift(notif(o)); gravar("notificacoes", ns);
+  }
+  function pixPendentes() {
+    /* Confirma Pix fictícios cujo prazo de 8 s passou (vale mesmo se a página recarregou). */
+    var pend = ler("pix", {}), mudou = false;
+    for (var id in pend) if (Date.now() >= pend[id]) { confirmarPagamento(id); delete pend[id]; mudou = true; }
+    if (mudou) gravar("pix", pend);
+  }
+
+  function linhasClientes() {
+    var ps = ler("pedidos", []).filter(function (o) { return ["pago", "separado", "enviado"].indexOf(o.status) >= 0; });
+    return ler("usuarios", []).filter(function (u) { return u.papel === "cliente"; }).map(function (u) {
+      var meus = ps.filter(function (o) { return o.cliente.id === u.id; });
+      return { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, cidade: u.endereco ? u.endereco.cidade : null,
+        regiao: u.endereco ? (regiaoLocal(u.endereco.cep) ? "local" : "fora") : null,
+        pedidos: meus.length, totalGasto: meus.reduce(function (s, o) { return s + o.total; }, 0),
+        ultimoPedidoEm: meus.length ? meus[0].criadoEm : null, etiquetas: u.etiquetas || [], aceitaNovidades: !!u.aceitaNovidades, criadoEm: u.criadoEm };
+    });
+  }
+  function fichaCliente(id) {
+    var c = publico(acha("usuarios", id, "Cliente não encontrado."));
+    delete c.cpf; c.observacoes = c.observacoes || ""; c.etiquetas = c.etiquetas || []; c.aceitaNovidades = !!c.aceitaNovidades;
+    return { cliente: c, pedidos: ler("pedidos", []).filter(function (o) { return o.cliente.id === id; }) };
+  }
+
+  var demo = {
+    auth: {
+      cadastro: function (d) { return resposta(function () {
+        d = d || {}; validarCadastro(d);
+        var us = ler("usuarios", []);
+        var email = String(d.email).trim().toLowerCase();
+        if (us.some(function (u) { return u.email === email; })) throw falha(422, "email_em_uso", "Este e-mail já tem conta.", { email: "Já existe uma conta com este e-mail." });
+        var u = { id: idNovo("u_"), nome: String(d.nome).trim(), email: email, senha: d.senha, telefone: digitos(d.telefone), nascimento: d.nascimento || null,
+          cpf: d.cpf ? digitos(d.cpf) : null, papel: "cliente", endereco: null, aceitaNovidades: !!d.aceitaNovidades, observacoes: "", etiquetas: [], aceiteLgpdEm: agora(), criadoEm: agora() };
+        us.push(u); gravar("usuarios", us); gravar("sessao", u.id);
+        return publico(u);
+      }); },
+      login: function (email, senha) { return resposta(function () {
+        var e = String(email || "").trim().toLowerCase();
+        var u = ler("usuarios", []).filter(function (x) { return x.email === e && x.senha === senha; })[0];
+        if (!u) throw falha(401, "credenciais_invalidas", "E-mail ou senha incorretos.");
+        gravar("sessao", u.id); return publico(u);
+      }); },
+      logout: function () { return resposta(function () { gravar("sessao", null); return null; }); },
+      me: function () { return resposta(function () { return publico(exigeLogin()); }); },
+      esqueci: function () { return resposta(function () { return null; }); },
+      redefinir: function (token, senha) { return resposta(function () {
+        if (!token) throw falha(400, "token_invalido", "Este link expirou. Peça um novo.");
+        if (!senha || senha.length < 8) throw falha(422, "validacao", "Use pelo menos 8 caracteres.", { senha: "Use pelo menos 8 caracteres." });
+        return null;
+      }); }
+    },
+    conta: {
+      get: function () { return resposta(function () { return publico(exigeLogin()); }); },
+      salvar: function (d) { return resposta(function () {
+        var u = exigeLogin(); d = d || {};
+        ["nome", "telefone", "nascimento", "cpf", "endereco"].forEach(function (k) {
+          if (d[k] !== undefined) u[k] = (k === "telefone" || k === "cpf") && d[k] ? digitos(d[k]) : d[k];
+        });
+        salvarLista("usuarios", ler("usuarios", []), u); return publico(u);
+      }); },
+      pedidos: function (f) { return resposta(function () {
+        var u = exigeLogin(); pixPendentes();
+        return pagina(ler("pedidos", []).filter(function (o) { return o.cliente.id === u.id; }), f);
+      }); },
+      pedido: function (id) { return resposta(function () {
+        var u = exigeLogin(); pixPendentes();
+        var o = acha("pedidos", id, "Pedido não encontrado.");
+        if (o.cliente.id !== u.id) throw falha(404, "nao_encontrado", "Pedido não encontrado.");
+        return o;
+      }); }
+    },
+    loja: {
+      produtos: function (f) { return resposta(function () {
+        f = f || {};
+        return { itens: ler("produtos", []).filter(function (p) {
+          return p.ativo && (!f.categoria || p.categoria === f.categoria) && (!f.linha || p.linha === f.linha);
+        }) };
+      }); },
+      produto: function (id) { return resposta(function () {
+        var p = acha("produtos", id, "Produto não encontrado.");
+        if (!p.ativo) throw falha(404, "nao_encontrado", "Produto não encontrado.");
+        return p;
+      }); },
+      frete: function (cep) { return resposta(function () { return fretePara(cep); }); }
+    },
+    pedidos: {
+      criar: function (d) { return resposta(function () {
+        var u = exigeLogin(); d = d || {};
+        if (!d.itens || !d.itens.length) throw falha(422, "validacao", "O carrinho está vazio.");
+        var e = d.entrega || {}, c = {};
+        ["cep", "rua", "numero", "bairro", "cidade", "uf"].forEach(function (k) { if (!e[k]) c["entrega." + k] = "Campo obrigatório."; });
+        if (Object.keys(c).length) throw falha(422, "validacao", "Confira o endereço.", c);
+        var ps = ler("produtos", []), falta = [], itens = [];
+        d.itens.forEach(function (i) {
+          var p = ps.filter(function (x) { return x.id === i.produtoId && x.ativo; })[0];
+          var q = Math.max(1, Math.floor(+i.quantidade || 1));
+          if (!p || p.estoque < q) falta.push({ produtoId: i.produtoId, disponivel: p ? p.estoque : 0 });
+          else itens.push({ produtoId: p.id, nome: p.nome, quantidade: q, precoUnit: p.preco });
+        });
+        if (falta.length) { var er = falha(409, "estoque_insuficiente", "Alguns itens não têm estoque suficiente."); er.itens = falta; throw er; }
+        itens.forEach(function (i) { ps.forEach(function (p) { if (p.id === i.produtoId) p.estoque -= i.quantidade; }); });
+        gravar("produtos", ps);
+        if (d.cpf) { u.cpf = digitos(d.cpf); salvarLista("usuarios", ler("usuarios", []), u); }
+        var fr = fretePara(e.cep), sub = itens.reduce(function (s, i) { return s + i.quantidade * i.precoUnit; }, 0);
+        var num = String(100100 + ler("pedidos", []).length + 5);
+        var o = { id: idNovo("o_"), numero: num, criadoEm: agora(), status: "aguardando_pagamento",
+          cliente: { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, nascimento: u.nascimento },
+          entrega: { cep: digitos(e.cep), rua: e.rua, numero: e.numero, complemento: e.complemento || "", bairro: e.bairro, cidade: e.cidade, uf: e.uf,
+            tipo: fr.tipo, prazo: diasUteis(fr.prazoDias), rastreio: null },
+          itens: itens, subtotal: sub, frete: fr.valor, total: sub + (fr.valor || 0),
+          pagamento: { metodo: null, parcelas: 1, status: "pendente", pagoEm: null },
+          historico: [{ status: "aguardando_pagamento", em: agora() }] };
+        salvarLista("pedidos", ler("pedidos", []), o);
+        return o;
+      }); },
+      pagar: function (id, d) { return resposta(function () {
+        var u = exigeLogin(); d = d || {};
+        var lista = ler("pedidos", []);
+        var o = lista.filter(function (x) { return x.id === id && x.cliente.id === u.id; })[0];
+        if (!o) throw falha(404, "nao_encontrado", "Pedido não encontrado.");
+        if (o.status !== "aguardando_pagamento") throw falha(409, "transicao_invalida", "Este pedido não está aguardando pagamento.");
+        if (d.metodo === "pix") {
+          o.pagamento.metodo = "pix"; o.pagamento.parcelas = 1; salvarLista("pedidos", lista, o);
+          var pend = ler("pix", {}); pend[o.id] = Date.now() + 8000; gravar("pix", pend);
+          return { pedido: o, pix: { qrCodeImagem: null, copiaECola: "00020126DEMO-AERO-OTICA-PIX-FICTICIO-" + o.numero + "5204000053039865802BR6304DEMO",
+            expiraEm: new Date(Date.now() + 30 * 60000).toISOString() } };
+        }
+        if (d.metodo === "cartao") {
+          var cc = d.cartao || {}, n = digitos(cc.numero);
+          if (n.length < 13 || !cc.nome || !/^\d{2}\/\d{2}$/.test(cc.validade || "") || !/^\d{3,4}$/.test(cc.cvv || ""))
+            throw falha(422, "validacao", "Confira os dados do cartão.");
+          o.pagamento.metodo = "cartao"; o.pagamento.parcelas = Math.min(6, Math.max(1, +d.parcelas || 1));
+          if (/0002$/.test(n)) {
+            o.status = "pagamento_recusado"; o.pagamento.status = "recusado"; o.historico.push({ status: "pagamento_recusado", em: agora() });
+            salvarLista("pedidos", lista, o); devolveEstoque(o);
+            throw falha(402, "pagamento_recusado", "O cartão foi recusado. Confira os dados ou use outro cartão ou o Pix.");
+          }
+          salvarLista("pedidos", lista, o); confirmarPagamento(o.id);
+          return { pedido: acha("pedidos", o.id) };
+        }
+        throw falha(422, "validacao", "Escolha Pix ou cartão.");
+      }); },
+      get: function (id) { return resposta(function () {
+        var u = exigeLogin(); pixPendentes();
+        var o = acha("pedidos", id, "Pedido não encontrado.");
+        if (o.cliente.id !== u.id && u.papel !== "admin") throw falha(404, "nao_encontrado", "Pedido não encontrado.");
+        return o;
+      }); }
+    },
+    admin: {
+      pedidos: function (f) { return resposta(function () {
+        exigeAdmin(); pixPendentes(); f = f || {};
+        var b = sem(f.busca);
+        return pagina(ler("pedidos", []).filter(function (o) {
+          if (f.status && o.status !== f.status) return false;
+          if (f.de && o.criadoEm.slice(0, 10) < f.de) return false;
+          if (f.ate && o.criadoEm.slice(0, 10) > f.ate) return false;
+          return !b || sem(o.cliente.nome).indexOf(b) >= 0 || o.cliente.telefone.indexOf(digitos(f.busca) || "§") >= 0 || o.numero.indexOf(b) >= 0;
+        }), f);
+      }); },
+      pedido: function (id) { return resposta(function () { exigeAdmin(); return acha("pedidos", id, "Pedido não encontrado."); }); },
+      atualizarPedido: function (id, d) { return resposta(function () {
+        exigeAdmin(); d = d || {};
+        var lista = ler("pedidos", []);
+        var o = lista.filter(function (x) { return x.id === id; })[0];
+        if (!o) throw falha(404, "nao_encontrado", "Pedido não encontrado.");
+        if (d.rastreio !== undefined) {
+          var r = String(d.rastreio || "").toUpperCase().replace(/\s/g, "");
+          if (r && !/^[A-Z]{2}\d{9}[A-Z]{2}$/.test(r)) throw falha(422, "validacao", "Código de rastreio inválido.", { rastreio: "Formato: AA123456789BR." });
+          o.entrega.rastreio = r || null;
+        }
+        if (d.status && d.status !== o.status) {
+          var de = ORDEM.indexOf(o.status), para = ORDEM.indexOf(d.status);
+          var ok = (para >= 0 && de >= 0 && para === de + 1) || (d.status === "cancelado" && o.status !== "enviado" && o.status !== "cancelado");
+          if (!ok) throw falha(409, "transicao_invalida", "Não dá para mudar de \"" + o.status + "\" para \"" + d.status + "\".");
+          if (d.status === "cancelado") devolveEstoque(o);
+          o.status = d.status; o.historico.push({ status: d.status, em: agora() });
+        }
+        return salvarLista("pedidos", lista, o);
+      }); },
+      produtos: function (f) { return resposta(function () {
+        exigeAdmin(); f = f || {}; var b = sem(f.busca);
+        return { itens: ler("produtos", []).filter(function (p) {
+          if (f.ativo === true || f.ativo === "true") { if (!p.ativo) return false; }
+          if (f.ativo === false || f.ativo === "false") { if (p.ativo) return false; }
+          return !b || sem(p.nome).indexOf(b) >= 0 || sem(p.marca).indexOf(b) >= 0;
+        }) };
+      }); },
+      criarProduto: function (d) { return resposta(function () {
+        exigeAdmin(); d = d || {};
+        var c = {};
+        if (!d.nome) c.nome = "Informe o nome.";
+        if (["armacoes", "sol"].indexOf(d.categoria) < 0) c.categoria = "Escolha a categoria.";
+        if (["propria", "grife"].indexOf(d.linha) < 0) c.linha = "Escolha a linha.";
+        if (!(+d.preco > 0)) c.preco = "Informe o preço.";
+        if (Object.keys(c).length) throw falha(422, "validacao", "Confira os campos marcados.", c);
+        var p = { id: idNovo("p_"), nome: d.nome, categoria: d.categoria, linha: d.linha, marca: d.marca || null, preco: Math.round(+d.preco),
+          descricao: d.descricao || "", fotos: [], estoque: Math.max(0, Math.floor(+d.estoque || 0)), ativo: d.ativo !== false, criadoEm: agora(), atualizadoEm: agora() };
+        return salvarLista("produtos", ler("produtos", []), p);
+      }); },
+      salvarProduto: function (id, d) { return resposta(function () {
+        exigeAdmin(); d = d || {};
+        var p = acha("produtos", id, "Produto não encontrado.");
+        ["nome", "categoria", "linha", "marca", "descricao", "ativo"].forEach(function (k) { if (d[k] !== undefined) p[k] = d[k]; });
+        if (d.preco !== undefined) p.preco = Math.round(+d.preco);
+        if (d.estoque !== undefined) p.estoque = Math.max(0, Math.floor(+d.estoque));
+        p.atualizadoEm = agora();
+        return salvarLista("produtos", ler("produtos", []), p);
+      }); },
+      apagarProduto: function (id) { return resposta(function () {
+        exigeAdmin(); acha("produtos", id, "Produto não encontrado.");
+        gravar("produtos", ler("produtos", []).filter(function (p) { return p.id !== id; })); return null;
+      }); },
+      enviarFoto: function (id, arquivo) {
+        /* Demo: guarda a foto como data URL (só neste navegador; limite do localStorage ~5 MB no total). */
+        return new Promise(function (ok, nok) {
+          try { exigeAdmin(); } catch (e) { return nok(e); }
+          if (!arquivo || !/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return nok(falha(422, "validacao", "Use JPG, PNG ou WebP."));
+          if (arquivo.size > 5 * 1024 * 1024) return nok(falha(422, "validacao", "A foto passa de 5 MB."));
+          var r = new FileReader();
+          r.onload = function () {
+            try {
+              var p = acha("produtos", id, "Produto não encontrado.");
+              p.fotos.push({ url: r.result, alt: p.nome }); p.atualizadoEm = agora();
+              salvarLista("produtos", ler("produtos", []), p); ok(copia(p));
+            } catch (e) { nok(e instanceof Erro ? e : falha(507, "sem_espaco", "Sem espaço no navegador para a foto de demonstração.")); }
+          };
+          r.onerror = function () { nok(falha(422, "validacao", "Não deu para ler o arquivo.")); };
+          r.readAsDataURL(arquivo);
+        });
+      },
+      apagarFoto: function (id, i) { return resposta(function () {
+        exigeAdmin(); var p = acha("produtos", id, "Produto não encontrado.");
+        p.fotos.splice(+i, 1); return salvarLista("produtos", ler("produtos", []), p);
+      }); },
+      ajustarEstoque: function (id, ajuste) { return resposta(function () {
+        exigeAdmin(); var p = acha("produtos", id, "Produto não encontrado.");
+        p.estoque = Math.max(0, p.estoque + Math.round(+ajuste || 0)); p.atualizadoEm = agora();
+        return salvarLista("produtos", ler("produtos", []), p);
+      }); },
+      clientes: function (f) { return resposta(function () {
+        exigeAdmin(); f = f || {}; var b = sem(f.busca), hoje = Date.now();
+        var l = linhasClientes().filter(function (c) {
+          if (b && !(sem(c.nome).indexOf(b) >= 0 || sem(c.email).indexOf(b) >= 0 || c.telefone.indexOf(digitos(f.busca) || "§") >= 0)) return false;
+          if (f.regiao && c.regiao !== f.regiao) return false;
+          if (f.etiqueta && c.etiquetas.indexOf(f.etiqueta) < 0) return false;
+          if (f.comprouEmDias && !(c.ultimoPedidoEm && hoje - Date.parse(c.ultimoPedidoEm) <= f.comprouEmDias * 864e5)) return false;
+          if (f.semComprarDias && c.ultimoPedidoEm && hoje - Date.parse(c.ultimoPedidoEm) <= f.semComprarDias * 864e5) return false;
+          return true;
+        });
+        var ord = f.ordem || "ultimo";
+        l.sort(function (x, y) {
+          if (ord === "nome") return x.nome.localeCompare(y.nome, "pt-BR");
+          if (ord === "gasto") return y.totalGasto - x.totalGasto;
+          return String(y.ultimoPedidoEm || "").localeCompare(String(x.ultimoPedidoEm || ""));
+        });
+        return pagina(l, f);
+      }); },
+      resumoClientes: function () { return resposta(function () {
+        exigeAdmin(); var l = linhasClientes(), mes = new Date().toISOString().slice(0, 7);
+        return { total: l.length, novosNoMes: l.filter(function (c) { return String(c.criadoEm).slice(0, 7) === mes; }).length,
+          recorrentes: l.filter(function (c) { return c.pedidos > 1; }).length };
+      }); },
+      cliente: function (id) { return resposta(function () { exigeAdmin(); return fichaCliente(id); }); },
+      salvarCliente: function (id, d) { return resposta(function () {
+        exigeAdmin(); d = d || {}; var u = acha("usuarios", id, "Cliente não encontrado.");
+        if (d.observacoes !== undefined) u.observacoes = String(d.observacoes || "");
+        if (d.etiquetas !== undefined) u.etiquetas = (d.etiquetas || []).map(function (e) { return String(e).trim(); }).filter(function (e, i, a) { return e && a.indexOf(e) === i; });
+        salvarLista("usuarios", ler("usuarios", []), u); return fichaCliente(id);
+      }); },
+      etiquetasClientes: function () { return resposta(function () {
+        exigeAdmin(); var t = [];
+        ler("usuarios", []).forEach(function (u) { (u.etiquetas || []).forEach(function (e) { if (t.indexOf(e) < 0) t.push(e); }); });
+        return { itens: t.sort() };
+      }); },
+      notificacoes: function (f) { return resposta(function () {
+        exigeAdmin(); pixPendentes(); f = f || {};
+        return pagina(ler("notificacoes", []).filter(function (n) { return !(f.naoLidas === true || f.naoLidas === "true") || !n.lida; }), f);
+      }); },
+      resumoNotificacoes: function () { return resposta(function () {
+        exigeAdmin(); pixPendentes();
+        return { naoLidas: ler("notificacoes", []).filter(function (n) { return !n.lida; }).length };
+      }); },
+      marcarLida: function (id) { return resposta(function () {
+        exigeAdmin(); var ns = ler("notificacoes", []);
+        ns.forEach(function (n) { if (n.id === id) n.lida = true; }); gravar("notificacoes", ns); return null;
+      }); },
+      marcarTodasLidas: function () { return resposta(function () {
+        exigeAdmin(); var ns = ler("notificacoes", []);
+        ns.forEach(function (n) { n.lida = true; }); gravar("notificacoes", ns); return null;
+      }); }
+    }
+  };
+
+  var modoDemo = !window.AERO_API_BASE;
+  if (modoDemo) semear();
+  var api = modoDemo ? demo : real;
+  api.Erro = Erro;
+  api.modoDemo = modoDemo;
+  api.centavos = fmt;
+  api.demo = modoDemo ? {
+    reset: function () {
+      ["versao", "produtos", "usuarios", "pedidos", "notificacoes", "sessao", "pix"].forEach(function (k) {
+        try { localStorage.removeItem(P + k); } catch (e) { /* sem armazenamento */ }
+      });
+      mem = {}; semear();
+    },
+    confirmarPix: function (id) { var pend = ler("pix", {}); delete pend[id]; gravar("pix", pend); confirmarPagamento(id); }
+  } : null;
+  window.AeroAPI = api;
+})();
