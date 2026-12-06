@@ -1,10 +1,128 @@
-/* Aero Ótica — apoio às animações leves (etapa 7, FARLO-56). O movimento fica em js/fx/fx.js.
-   Sem JS, este arquivo não esconde nada: tudo aparece parado, como antes. */
+/* Aero Ótica — apoio às animações (FARLO-56 e FARLO-78). O movimento fica em js/fx/.
+   Sem JS, este arquivo não esconde nada: tudo aparece parado, como antes.
+   Todas as classes fx-* são criadas pelo JS; nenhuma está no HTML. */
 
+/* ---------- transição entre páginas (View Transitions, onde houver; só http/https) ---------- */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+.fx-vt-peca { view-transition-name: fx-peca; }
+::view-transition-group(fx-peca) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2,.7,.2,1); }
+
+/* ---------- rolagem suave (Lenis) ---------- */
+html.lenis, html.lenis body { height: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-smooth iframe { pointer-events: none; }
+html.lenis-smooth { scroll-behavior: auto !important; }
+
+/* ---------- nome letra a letra ---------- */
+.fx-letra { display: inline-block; will-change: transform; }
+.fx-letra--esp { width: .28em; }
+
+/* ---------- giro por quadros (topo e produto) ---------- */
+.fx-giro { position: relative; }
+.fx-giro__tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; }
+
+/* ---------- efeito lente no topo ---------- */
+.fx-lente-on { position: relative; overflow: clip; isolation: isolate; }
+.fx-lente-on > .wrap { position: relative; z-index: 1; }
+.fx-lente { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; }
+.fx-lente__base, .fx-lente__nitido { position: absolute; inset: 0; }
+.fx-lente__base { filter: blur(7px); opacity: .55; }
+.fx-lente__tabela {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .2em; padding: 2rem; font-family: var(--sans); font-weight: 600; color: var(--line-2, #cfcfcc);
+  line-height: 1; letter-spacing: .35em; text-align: center; user-select: none;
+}
+.fx-lente__tabela p { margin: 0; font-size: calc(clamp(2.4rem, 7vw, 6.5rem) * (1 - var(--i) * .1)); }
+.fx-lente__lupa {
+  position: absolute; top: 0; left: 0; width: clamp(140px, 16vw, 220px); aspect-ratio: 1; border-radius: 50%;
+  overflow: hidden; opacity: 0; transition: opacity .25s; will-change: transform;
+  box-shadow: 0 0 0 1px var(--line-2, #cfcfcc), 0 18px 40px -18px rgba(0,0,0,.35);
+  background: var(--white, #fff);
+}
+.fx-lente__nitido { inset: auto; top: 0; left: 0; will-change: transform; }
+.fx-lente__nitido .fx-lente__tabela { color: color-mix(in srgb, var(--mute, #8a8a8a) 55%, #fff); }
+/* no computador a tabela fica atrás da coluna de texto (a foto ocupa a direita) */
+@media (min-width: 900px) { .fx-lente__tabela { right: 45%; } }
+.fx-lente.is-on .fx-lente__lupa { opacity: 1; }
+/* toque: a lente passeia sozinha (a camada nítida anda ao contrário para ficar no lugar) */
+.fx-lente--auto .fx-lente__lupa { animation: fx-passeio 16s ease-in-out infinite; }
+.fx-lente--auto .fx-lente__nitido { animation: fx-passeio-inv 16s ease-in-out infinite; }
+.fx-lente--auto.is-pausa .fx-lente__lupa, .fx-lente--auto.is-pausa .fx-lente__nitido { animation-play-state: paused; }
+@keyframes fx-passeio {
+  0%, 100% { transform: translate3d(calc(var(--fx-w) * .18 - var(--fx-d) / 2), calc(var(--fx-h) * .3 - var(--fx-d) / 2), 0); }
+  33% { transform: translate3d(calc(var(--fx-w) * .78 - var(--fx-d) / 2), calc(var(--fx-h) * .22 - var(--fx-d) / 2), 0); }
+  66% { transform: translate3d(calc(var(--fx-w) * .55 - var(--fx-d) / 2), calc(var(--fx-h) * .72 - var(--fx-d) / 2), 0); }
+}
+@keyframes fx-passeio-inv {
+  0%, 100% { transform: translate3d(calc(var(--fx-d) / 2 - var(--fx-w) * .18), calc(var(--fx-d) / 2 - var(--fx-h) * .3), 0); }
+  33% { transform: translate3d(calc(var(--fx-d) / 2 - var(--fx-w) * .78), calc(var(--fx-d) / 2 - var(--fx-h) * .22), 0); }
+  66% { transform: translate3d(calc(var(--fx-d) / 2 - var(--fx-w) * .55), calc(var(--fx-d) / 2 - var(--fx-h) * .72), 0); }
+}
+
+/* ---------- vitrine ---------- */
+[data-grid] { position: relative; }
+.fx-fantasma { position: absolute !important; margin: 0 !important; pointer-events: none; z-index: 0; }
+.fx-ang { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s cubic-bezier(.2,.7,.2,1); pointer-events: none; }
+.card.fx-ang-on .fx-ang { opacity: 1; }
+/* sem segunda foto: só uma aproximação leve */
+@media (hover: hover) and (pointer: fine) {
+  .card__media .ph-img { transition: transform .45s cubic-bezier(.2,.7,.2,1); }
+  .card:hover .card__media .ph-img { transform: scale(1.03); }
+}
+
+/* ---------- aviso (toast) saindo ---------- */
+.fx-fantasma-fixo { pointer-events: none; }
+
+/* ---------- página do produto: lupa, arrastar e giro ---------- */
+.pdp__main { position: relative; }
+.fx-lupa {
+  position: absolute; top: 0; left: 0; width: 170px; height: 170px; border-radius: 50%; overflow: hidden; z-index: 1;
+  pointer-events: none; opacity: 0; transition: opacity .18s; will-change: transform; background: var(--white, #fff);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 16px 36px -14px rgba(0,0,0,.4);
+}
+.fx-lupa img { position: absolute; top: 0; left: 0; max-width: none; object-fit: cover; will-change: transform; }
+.fx-lupa.is-on { opacity: 1; }
+.pdp__main > button, .pdp__main > .pdp__count { z-index: 2; }
+.fx-arrastavel { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.fx-arrastavel > img { -webkit-user-drag: none; }
+.fx-arrastando { cursor: grabbing; }
+.fx-arrastando .fx-lupa { opacity: 0; }
+
+.fx-giro-pdp { margin: 0; display: grid; gap: .5rem; grid-column: 1 / -1; }
+.fx-giro-pdp__palco {
+  position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius, 4px); background: var(--paper, #f5f5f4);
+  overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.fx-giro-pdp__palco.is-puxando { cursor: grabbing; }
+.fx-giro-pdp__palco:focus-visible { outline: 2px solid var(--ink, #111); outline-offset: 3px; }
+.fx-giro-pdp__leg { font-size: .8rem; color: var(--mute, #6b6b6b); text-align: center; }
+
+/* ---------- checkout: selo de pagamento aprovado ---------- */
+.fx-selo { display: block; width: 56px; height: 56px; margin: 0 0 1rem; }
+.fx-selo svg { width: 100%; height: 100%; fill: none; stroke: var(--ink, #111); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fx-selo circle { stroke: var(--line-2, #cfcfcc); }
+.fx-selo path { stroke-dasharray: 30; stroke-dashoffset: 0; }
+
+/* ---------- painel ---------- */
 /* O número de notificações pulsa com transform, que não age em elemento inline */
 [data-not-tab] { display: inline-block; }
+.ptab::after { transform-origin: center; }
+/* destaque de fundo (linha salva, notificação nova): só a opacidade de uma camada */
+.fx-flash { position: relative; }
+.fx-flash::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--accent, #c9a96e); opacity: 0; animation: fx-flash .7s ease-out;
+}
+@keyframes fx-flash { 0% { opacity: 0; } 25% { opacity: .16; } 100% { opacity: 0; } }
 
-/* Movimento reduzido: o aero.css já zera as animações de CSS (gaveta e modal); o fx.js não anima nada */
+/* ---------- movimento reduzido: nada se move ---------- */
 @media (prefers-reduced-motion: reduce) {
-  [data-not-tab] { transform: none !important; }
+  @view-transition { navigation: none; }
+  [data-not-tab], .cart-count { transform: none !important; }
+  .fx-lente { display: none; }
+  .fx-flash::after { animation: none; }
+  .card__media .ph-img { transition: none !important; transform: none !important; }
+  .fx-ang { transition: none; }
 }
