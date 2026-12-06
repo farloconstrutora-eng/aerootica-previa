@@ -63,10 +63,11 @@
       <div class="acc-card" data-esqueci-pg>
         <h1 class="title acc-title">Esqueci minha senha</h1>
         <form class="form co-auth" id="f-esqueci" novalidate>
+          <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
           <p class="muted">Informe o e-mail da sua conta. Se ele tiver conta, enviamos um link para criar uma senha nova.</p>
           <div class="field">
-            <label for="e-email">E-mail</label>
-            <input id="e-email" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="e-email-e">
+            <label for="e-email">E-mail <span class="ast" aria-hidden="true">*</span></label>
+            <input id="e-email" required aria-required="true" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="e-email-e">
             <span class="err" id="e-email-e">Informe um e-mail válido, como nome@exemplo.com.</span>
           </div>
           <p class="form-alert" data-alert role="alert" hidden></p>

@@ -89,8 +89,8 @@
     $("[data-prod-stats]").innerHTML =
       '<li class="stat"><span class="stat__n">' + n(S.lista.length) + '</span><span class="stat__l">Produtos</span></li>' +
       '<li class="stat"><span class="stat__n">' + n(c.ativos) + '</span><span class="stat__l">Ativos</span></li>' +
-      '<li class="stat stat--late"><span class="stat__n">' + n(c.acabando) + '</span><span class="stat__l">Acabando</span></li>' +
-      '<li class="stat stat--late"><span class="stat__n">' + n(c.esgotados) + '</span><span class="stat__l">Esgotados</span></li>';
+      '<li class="stat' + (ok && c.acabando ? " stat--warn" : "") + '"><span class="stat__n">' + n(c.acabando) + '</span><span class="stat__l">Acabando</span></li>' +
+      '<li class="stat' + (ok && c.esgotados ? " stat--alert" : "") + '"><span class="stat__n">' + n(c.esgotados) + '</span><span class="stat__l">Esgotados</span></li>';
     $("[data-prod-filters]").hidden = !tem;
     $("[data-prod-filter]").innerHTML = FILTROS.map(function (f) {
       return '<button class="chip" type="button" data-p-f="' + f.id + '" aria-pressed="' + (S.f === f.id) + '">' + f.nome + "</button>";
@@ -170,6 +170,8 @@
     return Math.round(parseFloat(s) * 100);
   }
   function dataBR(d) { var p = String(d || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; }
+  /* * vermelho = obrigatório (o campo leva required/aria-required); "(opcional)" em cinza = opcional (FARLO-71) */
+  var AST = ' <span class="ast" aria-hidden="true">*</span>', OPC = ' <span class="opc">(opcional)</span>';
   function campo(id, rotulo, ajuda, erro, input) {
     return '<div class="field"><label for="' + id + '">' + rotulo + "</label>" + input +
       (ajuda ? '<span class="help" id="' + id + '-h">' + ajuda + "</span>" : "") +
@@ -189,40 +191,41 @@
       "</div>" +
       '<div class="ped__grid">' +
         '<form class="form pform ped__form" data-pform novalidate>' +
+          '<p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>' +
           '<p class="alert" role="alert" data-pf-alert hidden></p>' +
           '<section class="ped__sec" aria-labelledby="pf-fotos-t">' +
-            '<h2 class="ped__h" id="pf-fotos-t">Fotos</h2>' +
+            '<h2 class="ped__h" id="pf-fotos-t">Fotos' + AST + '</h2>' +
             '<div class="field pfotos-field" data-pf-fotos-field>' +
               '<p class="help" id="pf-fotos-h">Pelo menos 1 foto, até ' + MAX_FOTOS + '. JPG, PNG ou WebP, até 5 MB cada. A primeira é a capa, a que aparece na vitrine.</p>' +
               '<div data-pf-fotos></div>' +
-              '<label class="btn btn--sm btn--ghost pfotos__up"><input class="sr-only" id="pf-fotos" type="file" multiple accept="image/jpeg,image/png,image/webp" data-pf-foto aria-describedby="pf-fotos-h pf-fotos-e"><span data-pf-up-txt>Adicionar fotos</span></label>' +
+              '<label class="btn btn--sm btn--ghost pfotos__up"><input class="sr-only" id="pf-fotos" type="file" multiple accept="image/jpeg,image/png,image/webp" data-pf-foto aria-required="true" aria-describedby="pf-fotos-h pf-fotos-e"><span data-pf-up-txt>Adicionar fotos</span></label>' +
               '<span class="err" id="pf-fotos-e">' + T.fotoFalta + "</span>" +
               '<p class="cf__msg" role="status" data-pf-foto-msg></p>' +
             "</div>" +
           "</section>" +
           '<section class="ped__sec" aria-labelledby="pf-dados-t">' +
             '<h2 class="ped__h" id="pf-dados-t">Sobre a peça</h2>' +
-            campo("pf-nome", "Nome", "Como aparece no site.", "Informe o nome do produto.", '<input id="pf-nome" name="nome" type="text" maxlength="120" autocomplete="off" required value="' + esc(p.nome) + '"' + desc("pf-nome", 1, 1) + ">") +
+            campo("pf-nome", "Nome" + AST, "Como aparece no site.", "Informe o nome do produto.", '<input id="pf-nome" name="nome" type="text" maxlength="120" autocomplete="off" required aria-required="true" value="' + esc(p.nome) + '"' + desc("pf-nome", 1, 1) + ">") +
             '<div class="pform__2">' +
-              campo("pf-cat", "Categoria", "Armações ou Óculos de sol.", "Escolha a categoria.", '<select id="pf-cat" name="categoria" required' + desc("pf-cat", 1, 1) + ">" + opt(CATS, p.categoria) + "</select>") +
-              campo("pf-linha", "Linha", "Marca própria ou Grife.", "Escolha a linha.", '<select id="pf-linha" name="linha" required' + desc("pf-linha", 1, 1) + ">" + opt(LINHAS, p.linha) + "</select>") +
+              campo("pf-cat", "Categoria" + AST, "Armações ou Óculos de sol.", "Escolha a categoria.", '<select id="pf-cat" name="categoria" required aria-required="true"' + desc("pf-cat", 1, 1) + ">" + opt(CATS, p.categoria) + "</select>") +
+              campo("pf-linha", "Linha" + AST, "Marca própria ou Grife.", "Escolha a linha.", '<select id="pf-linha" name="linha" required aria-required="true"' + desc("pf-linha", 1, 1) + ">" + opt(LINHAS, p.linha) + "</select>") +
             "</div>" +
             '<div data-pf-marca' + (p.linha === "grife" ? "" : " hidden") + ">" +
-              campo("pf-marca", "Marca", "Só para a linha Grife.", "Informe a marca da grife.", '<input id="pf-marca" name="marca" type="text" maxlength="60" autocomplete="off" value="' + esc(p.marca || "") + '"' + desc("pf-marca", 1, 1) + ">") +
+              campo("pf-marca", "Marca" + AST, "Só para a linha Grife.", "Informe a marca da grife.", '<input id="pf-marca" name="marca" type="text" maxlength="60" autocomplete="off" required aria-required="true" value="' + esc(p.marca || "") + '"' + desc("pf-marca", 1, 1) + ">") +
             "</div>" +
-            campo("pf-desc", "Descrição", "Texto curto sobre a peça.", "", '<textarea id="pf-desc" name="descricao" rows="3" maxlength="600"' + desc("pf-desc", 1, 0) + ">" + esc(p.descricao || "") + "</textarea>") +
+            campo("pf-desc", "Descrição" + OPC, "Texto curto sobre a peça.", "", '<textarea id="pf-desc" name="descricao" rows="3" maxlength="600"' + desc("pf-desc", 1, 0) + ">" + esc(p.descricao || "") + "</textarea>") +
           "</section>" +
           '<section class="ped__sec" aria-labelledby="pf-preco-t">' +
             '<h2 class="ped__h" id="pf-preco-t">Preço</h2>' +
-            campo("pf-preco", "Preço (R$)", "Valor de venda, em reais.", "Informe um preço maior que zero.", '<input id="pf-preco" name="preco" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="189,90" required value="' + reais(p.preco) + '"' + desc("pf-preco", 1, 1) + ">") +
+            campo("pf-preco", "Preço (R$)" + AST, "Valor de venda, em reais.", "Informe um preço maior que zero.", '<input id="pf-preco" name="preco" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="189,90" required aria-required="true" value="' + reais(p.preco) + '"' + desc("pf-preco", 1, 1) + ">") +
             '<div class="pform__2">' +
-              campo("pf-promo", "Preço promocional (R$)", "Opcional. Na loja, o preço normal aparece riscado.", T.promoErro, '<input id="pf-promo" name="precoPromocional" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="149,90" value="' + reais(p.precoPromocional) + '"' + desc("pf-promo", 1, 1) + ">") +
-              campo("pf-ate", "Promoção até", venceu ? "A promoção venceu em " + dataBR(p.promocaoAte) + ". Troque ou apague a data." : "Opcional. No dia seguinte volta o preço normal.", T.dataPassou, '<input id="pf-ate" name="promocaoAte" type="date" min="' + A.hoje() + '" value="' + esc(p.promocaoAte || "") + '"' + desc("pf-ate", 1, 1) + ">") +
+              campo("pf-promo", "Preço promocional (R$)" + OPC, "Na loja, o preço normal aparece riscado.", T.promoErro, '<input id="pf-promo" name="precoPromocional" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="149,90" value="' + reais(p.precoPromocional) + '"' + desc("pf-promo", 1, 1) + ">") +
+              campo("pf-ate", "Promoção até" + OPC, venceu ? "A promoção venceu em " + dataBR(p.promocaoAte) + ". Troque ou apague a data." : "No dia seguinte volta o preço normal.", T.dataPassou, '<input id="pf-ate" name="promocaoAte" type="date" min="' + A.hoje() + '" value="' + esc(p.promocaoAte || "") + '"' + desc("pf-ate", 1, 1) + ">") +
             "</div>" +
           "</section>" +
           '<section class="ped__sec" aria-labelledby="pf-site-t">' +
             '<h2 class="ped__h" id="pf-site-t">Estoque e loja</h2>' +
-            campo("pf-est", "Estoque", "Quantas peças tem agora.", "Informe um número inteiro, de 0 para cima.", '<input id="pf-est" name="estoque" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="' + (p.estoque || 0) + '"' + desc("pf-est", 1, 1) + ">") +
+            campo("pf-est", "Estoque" + AST, "Quantas peças tem agora.", "Informe um número inteiro, de 0 para cima.", '<input id="pf-est" name="estoque" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required aria-required="true" value="' + (p.estoque || 0) + '"' + desc("pf-est", 1, 1) + ">") +
             '<div class="check-wrap"><label class="check"><input type="checkbox" name="ativo"' + (p.ativo ? " checked" : "") + ' aria-describedby="pf-ativo-h"><span>Mostrar no site</span></label>' +
               '<p class="help pform__h" id="pf-ativo-h">Desmarque para esconder a peça sem apagar.</p></div>' +
           "</section>" +

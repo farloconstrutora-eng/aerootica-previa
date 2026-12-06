@@ -84,9 +84,10 @@
           <section class="acc-card" id="dados" aria-labelledby="dados-t">
             <h2 class="acc-h2" id="dados-t">Meus dados</h2>
             <form class="form co-auth" id="f-dados" novalidate>
+              <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
               <div class="field">
-                <label for="d-nome">Nome</label>
-                <input id="d-nome" name="nome" autocomplete="name" aria-describedby="d-nome-e">
+                <label for="d-nome">Nome <span class="ast" aria-hidden="true">*</span></label>
+                <input id="d-nome" required aria-required="true" name="nome" autocomplete="name" aria-describedby="d-nome-e">
                 <span class="err" id="d-nome-e">Informe o seu nome.</span>
               </div>
               <div class="field">
@@ -96,19 +97,19 @@
               </div>
               <div class="row-2">
                 <div class="field">
-                  <label for="d-tel">Telefone com DDD</label>
-                  <input id="d-tel" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="d-tel-h d-tel-e">
+                  <label for="d-tel">Telefone com DDD <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="d-tel" required aria-required="true" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="d-tel-h d-tel-e">
                   <span class="help" id="d-tel-h">Usamos para falar sobre a entrega.</span>
                   <span class="err" id="d-tel-e">Informe o seu telefone com DDD, por exemplo (62) 90000-0000.</span>
                 </div>
                 <div class="field">
-                  <label for="d-nasc">Data de nascimento (opcional)</label>
+                  <label for="d-nasc">Data de nascimento <span class="opc">(opcional)</span></label>
                   <input id="d-nasc" name="nascimento" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="d-nasc-e">
                   <span class="err" id="d-nasc-e">Informe uma data válida, como 25/03/1990.</span>
                 </div>
               </div>
               <div class="field">
-                <label for="d-cpf">CPF</label>
+                <label for="d-cpf">CPF <span class="opc">(opcional)</span></label>
                 <input id="d-cpf" name="cpf" inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00" aria-describedby="d-cpf-h d-cpf-e">
                 <span class="help" id="d-cpf-h">Pedimos só para gerar o pagamento. Não aparece para outras pessoas.</span>
                 <span class="err" id="d-cpf-e">Informe um CPF válido, com 11 números.</span>
@@ -124,49 +125,50 @@
           <section class="acc-card" id="endereco" aria-labelledby="endereco-t">
             <h2 class="acc-h2" id="endereco-t">Endereço</h2>
             <form class="form co-auth" id="f-end" novalidate>
+              <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
               <p class="muted">Este é o endereço que vem preenchido na sua próxima compra.</p>
               <p class="acc-note" data-sem-end hidden>Você ainda não salvou um endereço. Ele pode ser salvo na hora de comprar.</p>
               <div class="row-2 row-2--a">
                 <div class="field">
-                  <label for="a-cep">CEP</label>
-                  <input id="a-cep" name="cep" inputmode="numeric" autocomplete="postal-code" data-mask="cep" placeholder="00000-000" aria-describedby="a-cep-h a-cep-e">
+                  <label for="a-cep">CEP <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="a-cep" required aria-required="true" name="cep" inputmode="numeric" autocomplete="postal-code" data-mask="cep" placeholder="00000-000" aria-describedby="a-cep-h a-cep-e">
                   <span class="help" id="a-cep-h" data-cep-help>Preenchemos o endereço para você.</span>
                   <span class="err" id="a-cep-e">Informe um CEP com 8 números.</span>
                 </div>
                 <div class="field">
-                  <label for="a-rua">Rua</label>
-                  <input id="a-rua" name="rua" autocomplete="address-line1" aria-describedby="a-rua-e">
+                  <label for="a-rua">Rua <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="a-rua" required aria-required="true" name="rua" autocomplete="address-line1" aria-describedby="a-rua-e">
                   <span class="err" id="a-rua-e">Informe a rua.</span>
                 </div>
               </div>
               <div class="row-2">
                 <div class="field">
-                  <label for="a-num">Número</label>
-                  <input id="a-num" name="numero" autocomplete="address-line2" aria-describedby="a-num-h a-num-e">
+                  <label for="a-num">Número <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="a-num" required aria-required="true" name="numero" autocomplete="address-line2" aria-describedby="a-num-h a-num-e">
                   <span class="help" id="a-num-h">Sem número? Escreva "s/n".</span>
                   <span class="err" id="a-num-e">Informe o número da casa ou prédio.</span>
                 </div>
                 <div class="field">
-                  <label for="a-comp">Complemento (opcional)</label>
+                  <label for="a-comp">Complemento <span class="opc">(opcional)</span></label>
                   <input id="a-comp" name="complemento" aria-describedby="a-comp-h">
                   <span class="help" id="a-comp-h">Apartamento, bloco, referência.</span>
                 </div>
               </div>
               <div class="field">
-                <label for="a-bairro">Bairro</label>
-                <input id="a-bairro" name="bairro" aria-describedby="a-bairro-e">
+                <label for="a-bairro">Bairro <span class="ast" aria-hidden="true">*</span></label>
+                <input id="a-bairro" required aria-required="true" name="bairro" aria-describedby="a-bairro-e">
                 <span class="err" id="a-bairro-e">Informe o bairro.</span>
               </div>
               <!-- "Cidade e estado" em dois campos: o contrato (§4 e §6) guarda cidade e uf separados -->
               <div class="row-2 row-2--uf">
                 <div class="field">
-                  <label for="a-cidade">Cidade</label>
-                  <input id="a-cidade" name="cidade" autocomplete="address-level2" aria-describedby="a-cidade-e">
+                  <label for="a-cidade">Cidade <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="a-cidade" required aria-required="true" name="cidade" autocomplete="address-level2" aria-describedby="a-cidade-e">
                   <span class="err" id="a-cidade-e">Informe a cidade e o estado.</span>
                 </div>
                 <div class="field">
-                  <label for="a-uf">Estado</label>
-                  <select id="a-uf" name="uf" autocomplete="address-level1" aria-describedby="a-uf-e">
+                  <label for="a-uf">Estado <span class="ast" aria-hidden="true">*</span></label>
+                  <select id="a-uf" required aria-required="true" name="uf" autocomplete="address-level1" aria-describedby="a-uf-e">
                     <option value="">UF</option>
                     <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option>
                   </select>

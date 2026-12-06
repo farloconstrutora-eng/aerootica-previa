@@ -81,6 +81,7 @@
       <div data-co-view="form">
         <div class="co-grid">
           <form class="form co-form" id="co-form" novalidate>
+            <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
             <p class="form-alert" data-alert hidden tabindex="-1">Confira os campos marcados.</p>
             <!-- Avisos do servidor: estoque (409), recusa do cartão (402), rede, sessão -->
             <div class="co-alert" data-co-alert role="alert" tabindex="-1" hidden></div>
@@ -107,14 +108,14 @@
 
                 <div class="co-auth" data-auth="entrar">
                   <div class="field">
-                    <label for="l-email">E-mail</label>
-                    <input id="l-email" type="email" autocomplete="email" inputmode="email" aria-describedby="l-email-e">
+                    <label for="l-email">E-mail <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="l-email" required aria-required="true" type="email" autocomplete="email" inputmode="email" aria-describedby="l-email-e">
                     <span class="err" id="l-email-e">Informe um e-mail válido, como nome@exemplo.com.</span>
                   </div>
                   <div class="field">
-                    <label for="l-senha">Senha</label>
+                    <label for="l-senha">Senha <span class="ast" aria-hidden="true">*</span></label>
                     <div class="pass-row">
-                      <input id="l-senha" type="password" autocomplete="current-password" aria-describedby="l-senha-e">
+                      <input id="l-senha" required aria-required="true" type="password" autocomplete="current-password" aria-describedby="l-senha-e">
                       <button class="btn btn--sm btn--light" type="button" data-ver-senha="l-senha" aria-pressed="false">Mostrar senha</button>
                     </div>
                     <span class="err" id="l-senha-e">Informe a sua senha.</span>
@@ -128,26 +129,26 @@
 
                 <div class="co-auth" data-auth="criar" hidden>
                   <div class="field">
-                    <label for="r-nome">Seu nome</label>
-                    <input id="r-nome" autocomplete="name" aria-describedby="r-nome-h r-nome-e">
+                    <label for="r-nome">Seu nome <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="r-nome" required aria-required="true" autocomplete="name" aria-describedby="r-nome-h r-nome-e">
                     <span class="help" id="r-nome-h">Como podemos chamar você?</span>
                     <span class="err" id="r-nome-e">Informe o seu nome.</span>
                   </div>
                   <div class="field">
-                    <label for="r-email">E-mail</label>
-                    <input id="r-email" type="email" autocomplete="email" inputmode="email" aria-describedby="r-email-h r-email-e">
+                    <label for="r-email">E-mail <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="r-email" required aria-required="true" type="email" autocomplete="email" inputmode="email" aria-describedby="r-email-h r-email-e">
                     <span class="help" id="r-email-h">Você usa para entrar e recebe o aviso do pedido.</span>
                     <span class="err" id="r-email-e">Informe um e-mail válido, como nome@exemplo.com.</span>
                   </div>
                   <div class="row-2">
                     <div class="field">
-                      <label for="r-tel">Telefone com DDD</label>
-                      <input id="r-tel" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="r-tel-h r-tel-e">
+                      <label for="r-tel">Telefone com DDD <span class="ast" aria-hidden="true">*</span></label>
+                      <input id="r-tel" required aria-required="true" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="r-tel-h r-tel-e">
                       <span class="help" id="r-tel-h">Usamos para falar sobre a entrega do seu pedido.</span>
                       <span class="err" id="r-tel-e">Informe o seu telefone com DDD, por exemplo (62) 90000-0000.</span>
                     </div>
                     <div class="field">
-                      <label for="r-nasc">Data de nascimento (opcional)</label>
+                      <label for="r-nasc">Data de nascimento <span class="opc">(opcional)</span></label>
                       <input id="r-nasc" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="r-nasc-h r-nasc-e">
                       <span class="help" id="r-nasc-h">Se quiser informar, fica guardada na sua conta.</span>
                       <span class="err" id="r-nasc-e">Informe uma data válida, como 25/03/1990.</span>
@@ -155,23 +156,23 @@
                   </div>
                   <div class="row-2">
                     <div class="field">
-                      <label for="r-senha">Crie uma senha</label>
-                      <input id="r-senha" type="password" autocomplete="new-password" aria-describedby="r-senha-h r-senha-e">
+                      <label for="r-senha">Crie uma senha <span class="ast" aria-hidden="true">*</span></label>
+                      <input id="r-senha" required aria-required="true" type="password" autocomplete="new-password" aria-describedby="r-senha-h r-senha-e">
                       <span class="help" id="r-senha-h">Use pelo menos 8 caracteres.</span>
                       <span class="err" id="r-senha-e">Use pelo menos 8 caracteres.</span>
                     </div>
                     <div class="field">
-                      <label for="r-senha2">Repita a senha</label>
-                      <input id="r-senha2" type="password" autocomplete="new-password" aria-describedby="r-senha2-e">
+                      <label for="r-senha2">Repita a senha <span class="ast" aria-hidden="true">*</span></label>
+                      <input id="r-senha2" required aria-required="true" type="password" autocomplete="new-password" aria-describedby="r-senha2-e">
                       <span class="err" id="r-senha2-e">As senhas não são iguais.</span>
                     </div>
                   </div>
                   <!-- REVISAR COM ADVOGADO: textos das caixas de aceite (Nami, textos-entrega 1.1) -->
                   <div class="check-wrap">
-                    <label class="check"><input type="checkbox" id="r-lgpd" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e, se eu informar, minha data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>.</span></label>
+                    <label class="check"><input type="checkbox" id="r-lgpd" required aria-required="true" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e, se eu informar, minha data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>. <span class="ast" aria-hidden="true">*</span></span></label>
                     <span class="err" id="r-lgpd-e">Marque a caixa para criar a conta.</span>
                   </div>
-                  <label class="check"><input type="checkbox" id="r-novidades"><span>Quero receber novidades da Aero Ótica no WhatsApp. Posso pedir para parar quando quiser.</span></label>
+                  <label class="check"><input type="checkbox" id="r-novidades"><span>Quero receber novidades da Aero Ótica no WhatsApp. Posso pedir para parar quando quiser. <span class="opc">(opcional)</span></span></label>
                   <p class="small muted">Você pode ver, corrigir ou apagar os seus dados quando quiser. Veja como no <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>.</p>
                   <p class="form-alert" data-auth-alert hidden></p>
                   <div class="form-actions">
@@ -195,43 +196,43 @@
               <div class="co-end" data-end-campos>
                 <div class="row-2">
                   <div class="field">
-                    <label for="c-cep">CEP</label>
-                    <input id="c-cep" name="cep" inputmode="numeric" autocomplete="postal-code" data-mask="cep" placeholder="00000-000" aria-describedby="c-cep-h c-cep-e">
+                    <label for="c-cep">CEP <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="c-cep" required aria-required="true" name="cep" inputmode="numeric" autocomplete="postal-code" data-mask="cep" placeholder="00000-000" aria-describedby="c-cep-h c-cep-e">
                     <span class="help" id="c-cep-h" data-cep-help>Preenchemos o endereço para você.</span>
                     <span class="err" id="c-cep-e" data-cep-err>Informe um CEP com 8 números.</span>
                   </div>
                   <div class="field">
-                    <label for="c-num">Número</label>
-                    <input id="c-num" name="numero" autocomplete="address-line2" aria-describedby="c-num-h c-num-e">
+                    <label for="c-num">Número <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="c-num" required aria-required="true" name="numero" autocomplete="address-line2" aria-describedby="c-num-h c-num-e">
                     <span class="help" id="c-num-h">Sem número? Escreva "s/n".</span>
                     <span class="err" id="c-num-e">Informe o número da casa ou prédio.</span>
                   </div>
                 </div>
                 <div class="field">
-                  <label for="c-rua">Rua</label>
-                  <input id="c-rua" name="rua" autocomplete="address-line1" aria-describedby="c-rua-e">
+                  <label for="c-rua">Rua <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="c-rua" required aria-required="true" name="rua" autocomplete="address-line1" aria-describedby="c-rua-e">
                   <span class="err" id="c-rua-e">Informe a rua.</span>
                 </div>
                 <div class="field">
-                  <label for="c-comp">Complemento (opcional)</label>
+                  <label for="c-comp">Complemento <span class="opc">(opcional)</span></label>
                   <input id="c-comp" name="complemento" aria-describedby="c-comp-h">
                   <span class="help" id="c-comp-h">Apartamento, bloco, referência.</span>
                 </div>
                 <div class="field">
-                  <label for="c-bairro">Bairro</label>
-                  <input id="c-bairro" name="bairro" aria-describedby="c-bairro-e">
+                  <label for="c-bairro">Bairro <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="c-bairro" required aria-required="true" name="bairro" aria-describedby="c-bairro-e">
                   <span class="err" id="c-bairro-e">Informe o bairro.</span>
                 </div>
                 <!-- "Cidade e estado" em dois campos: o contrato (§6) manda cidade e uf separados -->
                 <div class="row-2 row-2--uf">
                   <div class="field">
-                    <label for="c-cidade">Cidade</label>
-                    <input id="c-cidade" name="cidade" autocomplete="address-level2" aria-describedby="c-cidade-e">
+                    <label for="c-cidade">Cidade <span class="ast" aria-hidden="true">*</span></label>
+                    <input id="c-cidade" required aria-required="true" name="cidade" autocomplete="address-level2" aria-describedby="c-cidade-e">
                     <span class="err" id="c-cidade-e">Informe a cidade e o estado.</span>
                   </div>
                   <div class="field">
-                    <label for="c-uf">Estado</label>
-                    <select id="c-uf" name="uf" autocomplete="address-level1" aria-describedby="c-uf-e">
+                    <label for="c-uf">Estado <span class="ast" aria-hidden="true">*</span></label>
+                    <select id="c-uf" required aria-required="true" name="uf" autocomplete="address-level1" aria-describedby="c-uf-e">
                       <option value="">UF</option>
                       <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option>
                     </select>
@@ -257,8 +258,8 @@
                 <h2 class="co-sub">Precisamos do seu CPF</h2>
                 <p class="small">O CPF é exigido pela empresa de pagamentos para gerar a cobrança. Ele fica guardado só na sua conta e não aparece para outras pessoas.</p>
                 <div class="field">
-                  <label for="c-cpf">CPF</label>
-                  <input id="c-cpf" name="cpf" inputmode="numeric" autocomplete="off" data-mask="cpf" placeholder="000.000.000-00" aria-describedby="c-cpf-e">
+                  <label for="c-cpf">CPF <span class="ast" aria-hidden="true">*</span></label>
+                  <input id="c-cpf" required aria-required="true" name="cpf" inputmode="numeric" autocomplete="off" data-mask="cpf" placeholder="000.000.000-00" aria-describedby="c-cpf-e">
                   <span class="err" id="c-cpf-e">Informe um CPF válido, com 11 números.</span>
                 </div>
                 <label class="check"><input type="checkbox" name="salvarCpf" checked><span>Salvar o CPF na minha conta para as próximas compras</span></label>
@@ -270,14 +271,14 @@
               </div>
               <div class="card-demo" data-card-box hidden>
                 <fieldset class="field installments">
-                  <legend>Parcelas</legend>
+                  <legend>Parcelas <span class="ast" aria-hidden="true">*</span></legend>
                   <!-- PROVISÓRIO: até 6x sem juros, a cliente ainda confirma -->
                   <div class="inst-list" data-installments></div>
                 </fieldset>
                 <!-- Campos do cartão SEM name: vão só na chamada AeroAPI.pedidos.pagar, nunca no pedido nem na mensagem. Máscara e limite em cada um (lição de 28/11). -->
-                <div class="field"><label for="cc-n">Número do cartão</label><input id="cc-n" type="text" inputmode="numeric" autocomplete="cc-number" data-mask="card" placeholder="0000 0000 0000 0000" aria-describedby="cc-n-e"><span class="err" id="cc-n-e">Confira o número do cartão.</span></div>
-                <div class="field"><label for="cc-nome">Nome como está no cartão</label><input id="cc-nome" type="text" autocomplete="cc-name" maxlength="40" aria-describedby="cc-nome-e"><span class="err" id="cc-nome-e">Informe o nome impresso no cartão.</span></div>
-                <div class="row-2"><div class="field"><label for="cc-v">Validade (MM/AA)</label><input id="cc-v" type="text" inputmode="numeric" autocomplete="cc-exp" data-mask="exp" placeholder="MM/AA" aria-describedby="cc-v-e"><span class="err" id="cc-v-e">Informe a validade, como 08/29.</span></div><div class="field"><label for="cc-c">Código de segurança</label><input id="cc-c" type="text" inputmode="numeric" autocomplete="cc-csc" data-mask="cvv" placeholder="000" aria-describedby="cc-c-h cc-c-e"><span class="help" id="cc-c-h">3 ou 4 números, no verso do cartão.</span><span class="err" id="cc-c-e">Informe o código de segurança.</span></div></div>
+                <div class="field"><label for="cc-n">Número do cartão <span class="ast" aria-hidden="true">*</span></label><input id="cc-n" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-number" data-mask="card" placeholder="0000 0000 0000 0000" aria-describedby="cc-n-e"><span class="err" id="cc-n-e">Confira o número do cartão.</span></div>
+                <div class="field"><label for="cc-nome">Nome como está no cartão <span class="ast" aria-hidden="true">*</span></label><input id="cc-nome" required aria-required="true" type="text" autocomplete="cc-name" maxlength="40" aria-describedby="cc-nome-e"><span class="err" id="cc-nome-e">Informe o nome impresso no cartão.</span></div>
+                <div class="row-2"><div class="field"><label for="cc-v">Validade (MM/AA) <span class="ast" aria-hidden="true">*</span></label><input id="cc-v" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-exp" data-mask="exp" placeholder="MM/AA" aria-describedby="cc-v-e"><span class="err" id="cc-v-e">Informe a validade, como 08/29.</span></div><div class="field"><label for="cc-c">Código de segurança <span class="ast" aria-hidden="true">*</span></label><input id="cc-c" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-csc" data-mask="cvv" placeholder="000" aria-describedby="cc-c-h cc-c-e"><span class="help" id="cc-c-h">3 ou 4 números, no verso do cartão.</span><span class="err" id="cc-c-e">Informe o código de segurança.</span></div></div>
               </div>
               <!-- PROVISÓRIO: vale se o cartão passar pelo Asaas sem ser gravado (A DECIDIR, contrato §6) -->
               <p class="small muted">O pagamento é processado pelo Asaas, uma empresa de pagamentos. A Aero Ótica não guarda os dados do seu cartão.</p>

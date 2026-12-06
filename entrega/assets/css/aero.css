@@ -1342,3 +1342,54 @@ html:not(.js) .js-only { display: none; }
   .pprev__close, .ped__bar { display: none; }
 }
 @media (min-width: 1200px) { .ped__grid { grid-template-columns: minmax(0, 1fr) 460px; } }
+
+/* ===== FARLO-71: obrigatório e opcional nos formulários (loja e painel) =====
+   * vermelho #b42318 sobre branco = 6,57:1 (AA). "(opcional)" em --mute = 5,72:1 sobre branco. */
+.ast { color: #b42318; font-weight: 600; }
+.opc { color: var(--mute); font-weight: 400; }
+.form-req { font-size: .82rem; color: var(--mute); margin: 0 0 .25rem; }
+.form-req .ast { font-size: 1rem; line-height: 0; }
+.ped__h .ast, .co-legend .ast { font-family: var(--sans); font-size: .9em; }
+.cf__h .opc { font-family: var(--sans); font-size: .8rem; letter-spacing: 0; text-transform: none; }
+
+/* ===== FARLO-71: regra de cores do painel (só .admin; a loja continua na paleta Clássico) =====
+   Vermelho = problema, agir agora · Âmbar = atenção · Azul = novo, a fazer · Verde = concluído · Grafite = separado.
+   Contraste (texto do selo sobre o fundo):
+   vermelho #b42318 + branco 6,57:1 · âmbar #fdb022 + #111112 10,25:1 · azul #1d4ed8 + branco 6,70:1
+   verde #1d6b3b + branco 6,52:1 · grafite #3a3a3c + branco 11,35:1
+   Número sobre branco: vermelho #b42318 6,57:1 · âmbar escuro #b54708 5,43:1 · azul #1d4ed8 6,70:1 · verde #1d6b3b 6,52:1 */
+.admin {
+  --c-red: #b42318; --c-amber: #fdb022; --c-amber-text: #b54708; --c-blue: #1d4ed8; --c-green: #1d6b3b; --c-graphite: #3a3a3c;
+}
+/* selos de status */
+.admin .st { border-width: 1px; }
+.admin .st--pago { background: var(--c-blue); border-color: var(--c-blue); color: #fff; }
+.admin .st--separado { background: var(--c-graphite); border-color: var(--c-graphite); color: #fff; }
+.admin .st--enviado, .admin .st--entregue { background: var(--c-green); border-color: var(--c-green); color: #fff; }
+.admin .st--pagamento_recusado, .admin .st--expirado { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+/* "Vence hoje": mesmo formato do selo Atrasado, em âmbar com texto escuro */
+.soon { display: inline-flex; align-items: center; gap: .3rem; min-height: 24px; padding: 0 .6rem; border-radius: 99px; background: #fdb022; color: #111112; font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; }
+.soon::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #111112; flex: none; }
+.orow__pay .soon { margin-left: .35rem; }
+/* cartões e linhas */
+.admin .dcard--hoje, .admin .orow--hoje { border-color: var(--c-amber-text); box-shadow: inset 3px 0 0 var(--c-amber); }
+.admin .dg--late .dg__date { color: var(--c-red); }
+/* números do topo */
+.admin .stat--alert { box-shadow: inset 0 0 0 1px var(--c-red); }
+.admin .stat--alert .stat__n { color: var(--c-red); }
+.admin .stat--alert .stat__l { color: var(--c-red); font-weight: 600; }
+.admin .stat--warn { box-shadow: inset 0 0 0 1px var(--c-amber-text); }
+.admin .stat--warn .stat__n { color: var(--c-amber-text); }
+.admin .stat--pago .stat__n { color: var(--c-blue); }
+.admin .stat--enviado .stat__n { color: var(--c-green); }
+/* produtos */
+.admin .psit--esgotado { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.admin .psit--acabando { background: var(--c-amber); border-color: var(--c-amber); color: #111112; }
+.admin .prow--esgotado { border-color: var(--c-red); box-shadow: inset 3px 0 0 var(--c-red); }
+.admin .prow--acabando { border-color: var(--c-amber-text); box-shadow: inset 3px 0 0 var(--c-amber); }
+/* na lista do painel o verde é "concluído": o selo Promoção fica neutro (a prévia da loja continua igual à loja) */
+.admin .prow .psit--promo { background: var(--white); border-color: var(--ink); color: var(--ink); }
+/* notificações: nova = azul; contador de não lidas = vermelho */
+.admin .nbadge { background: var(--c-blue); color: #fff; }
+.admin .nrow--new { border-color: var(--c-blue); box-shadow: inset 3px 0 0 var(--c-blue); }
+.ncount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 .4rem; margin-left: .25rem; border-radius: 99px; background: #b42318; color: #fff; font-size: .75rem; font-weight: 600; line-height: 1; vertical-align: middle; }

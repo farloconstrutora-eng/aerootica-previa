@@ -70,15 +70,16 @@
         </div>
 
         <form class="form co-auth" id="f-entrar" novalidate>
+          <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
           <div class="field">
-            <label for="l-email">E-mail</label>
-            <input id="l-email" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="l-email-e">
+            <label for="l-email">E-mail <span class="ast" aria-hidden="true">*</span></label>
+            <input id="l-email" required aria-required="true" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="l-email-e">
             <span class="err" id="l-email-e">Informe um e-mail válido, como nome@exemplo.com.</span>
           </div>
           <div class="field">
-            <label for="l-senha">Senha</label>
+            <label for="l-senha">Senha <span class="ast" aria-hidden="true">*</span></label>
             <div class="pass-row">
-              <input id="l-senha" name="senha" type="password" autocomplete="current-password" aria-describedby="l-senha-e">
+              <input id="l-senha" required aria-required="true" name="senha" type="password" autocomplete="current-password" aria-describedby="l-senha-e">
               <button class="btn btn--sm btn--light" type="button" data-ver-senha="l-senha" aria-pressed="false">Mostrar senha</button>
             </div>
             <span class="err" id="l-senha-e">Informe a sua senha.</span>
@@ -92,27 +93,28 @@
         </form>
 
         <form class="form co-auth" id="f-criar" novalidate hidden>
+          <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
           <div class="field">
-            <label for="r-nome">Seu nome</label>
-            <input id="r-nome" name="nome" autocomplete="name" aria-describedby="r-nome-h r-nome-e">
+            <label for="r-nome">Seu nome <span class="ast" aria-hidden="true">*</span></label>
+            <input id="r-nome" required aria-required="true" name="nome" autocomplete="name" aria-describedby="r-nome-h r-nome-e">
             <span class="help" id="r-nome-h">Como podemos chamar você?</span>
             <span class="err" id="r-nome-e">Informe o seu nome.</span>
           </div>
           <div class="field">
-            <label for="r-email">E-mail</label>
-            <input id="r-email" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="r-email-h r-email-e">
+            <label for="r-email">E-mail <span class="ast" aria-hidden="true">*</span></label>
+            <input id="r-email" required aria-required="true" name="email" type="email" autocomplete="email" inputmode="email" aria-describedby="r-email-h r-email-e">
             <span class="help" id="r-email-h">Você usa para entrar e recebe o aviso do pedido.</span>
             <span class="err" id="r-email-e">Informe um e-mail válido, como nome@exemplo.com.</span>
           </div>
           <div class="row-2">
             <div class="field">
-              <label for="r-tel">Telefone com DDD</label>
-              <input id="r-tel" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="r-tel-h r-tel-e">
+              <label for="r-tel">Telefone com DDD <span class="ast" aria-hidden="true">*</span></label>
+              <input id="r-tel" required aria-required="true" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" data-mask="phone" placeholder="(62) 90000-0000" aria-describedby="r-tel-h r-tel-e">
               <span class="help" id="r-tel-h">Usamos para falar sobre a entrega do seu pedido.</span>
               <span class="err" id="r-tel-e">Informe o seu telefone com DDD, por exemplo (62) 90000-0000.</span>
             </div>
             <div class="field">
-              <label for="r-nasc">Data de nascimento (opcional)</label>
+              <label for="r-nasc">Data de nascimento <span class="opc">(opcional)</span></label>
               <input id="r-nasc" name="nascimento" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="r-nasc-h r-nasc-e">
               <span class="help" id="r-nasc-h">Se quiser informar, fica guardada na sua conta.</span>
               <span class="err" id="r-nasc-e">Informe uma data válida, como 25/03/1990.</span>
@@ -120,23 +122,23 @@
           </div>
           <div class="row-2">
             <div class="field">
-              <label for="r-senha">Crie uma senha</label>
-              <input id="r-senha" name="senha" type="password" autocomplete="new-password" aria-describedby="r-senha-h r-senha-e">
+              <label for="r-senha">Crie uma senha <span class="ast" aria-hidden="true">*</span></label>
+              <input id="r-senha" required aria-required="true" name="senha" type="password" autocomplete="new-password" aria-describedby="r-senha-h r-senha-e">
               <span class="help" id="r-senha-h">Use pelo menos 8 caracteres.</span>
               <span class="err" id="r-senha-e">Use pelo menos 8 caracteres.</span>
             </div>
             <div class="field">
-              <label for="r-senha2">Repita a senha</label>
-              <input id="r-senha2" name="senha2" type="password" autocomplete="new-password" aria-describedby="r-senha2-e">
+              <label for="r-senha2">Repita a senha <span class="ast" aria-hidden="true">*</span></label>
+              <input id="r-senha2" required aria-required="true" name="senha2" type="password" autocomplete="new-password" aria-describedby="r-senha2-e">
               <span class="err" id="r-senha2-e">As senhas não são iguais.</span>
             </div>
           </div>
           <!-- REVISAR COM ADVOGADO: textos das caixas de aceite (Nami, textos-entrega 1.1) -->
           <div class="check-wrap">
-            <label class="check"><input type="checkbox" id="r-lgpd" name="aceiteLgpd" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e, se eu informar, minha data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>.</span></label>
+            <label class="check"><input type="checkbox" id="r-lgpd" required aria-required="true" name="aceiteLgpd" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e, se eu informar, minha data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>. <span class="ast" aria-hidden="true">*</span></span></label>
             <span class="err" id="r-lgpd-e">Marque a caixa para criar a conta.</span>
           </div>
-          <label class="check"><input type="checkbox" id="r-novidades" name="aceitaNovidades"><span>Quero receber novidades da Aero Ótica no WhatsApp. Posso pedir para parar quando quiser.</span></label>
+          <label class="check"><input type="checkbox" id="r-novidades" name="aceitaNovidades"><span>Quero receber novidades da Aero Ótica no WhatsApp. Posso pedir para parar quando quiser. <span class="opc">(opcional)</span></span></label>
           <p class="small muted">Você pode ver, corrigir ou apagar os seus dados quando quiser. Veja como no <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>.</p>
           <p class="form-alert" data-alert role="alert" hidden></p>
           <div class="form-actions">

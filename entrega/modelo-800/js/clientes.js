@@ -159,20 +159,20 @@
           '<ul class="cf__peds">' + peds.map(linhaPedido).join("") + "</ul>" : '<p class="cf__none">Este cliente ainda não fez pedidos.</p>') +
       "</section>" +
 
-      '<section class="cf__sec" aria-labelledby="cf-obs"><h3 class="cf__h" id="cf-obs">Observações internas</h3>' +
+      '<section class="cf__sec" aria-labelledby="cf-obs"><h3 class="cf__h" id="cf-obs">Observações internas <span class="opc">(opcional)</span></h3>' +
         '<p class="cf__note" id="cf-obs-h">Só a loja vê. O cliente não tem acesso a este campo.</p>' +
         '<p class="cf__warn" id="cf-obs-warn">Não anote dados de saúde, como receita de grau.</p>' +
-        '<label class="sr-only" for="cf-obs-in">Observações internas</label>' +
+        '<label class="sr-only" for="cf-obs-in">Observações internas (opcional)</label>' +
         '<textarea id="cf-obs-in" class="cf__ta" rows="4" maxlength="' + MAX_OBS + '" data-cli-obs aria-describedby="cf-obs-warn cf-obs-h cf-obs-cnt">' + esc(c.observacoes || "") + "</textarea>" +
         '<div class="cf__obsb"><span class="cf__cnt" id="cf-obs-cnt" data-cli-obs-cnt>' + (c.observacoes || "").length + " de " + MAX_OBS + " caracteres</span>" +
           '<button class="btn btn--sm" type="button" data-cli-obs-save>Salvar observações</button></div>' +
         '<p class="cf__msg" role="status" data-cli-obs-msg></p>' +
       "</section>" +
 
-      '<section class="cf__sec" aria-labelledby="cf-tags"><h3 class="cf__h" id="cf-tags">Etiquetas</h3>' +
+      '<section class="cf__sec" aria-labelledby="cf-tags"><h3 class="cf__h" id="cf-tags">Etiquetas <span class="opc">(opcional)</span></h3>' +
         '<p class="cf__note" id="cf-tag-h">Marque o cliente como VIP, atacado, influenciadora ou o que fizer sentido.</p>' +
         "<div data-cli-tags>" + blocoTags(c) + "</div>" +
-        '<div class="cf__add"><label class="sr-only" for="cf-tag-in">Nova etiqueta</label>' +
+        '<div class="cf__add"><label class="sr-only" for="cf-tag-in">Nova etiqueta (opcional)</label>' +
           '<input id="cf-tag-in" type="text" maxlength="' + MAX_TAG + '" autocomplete="off" list="cf-tag-sug" placeholder="Nova etiqueta" data-cli-tag-in aria-describedby="cf-tag-h cf-tag-msg">' +
           '<datalist id="cf-tag-sug">' + S.tags.map(function (t) { return '<option value="' + esc(t) + '">'; }).join("") + "</datalist>" +
           '<button class="btn btn--sm" type="button" data-cli-tag-add>Adicionar</button></div>' +

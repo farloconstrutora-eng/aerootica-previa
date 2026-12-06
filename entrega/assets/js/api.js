@@ -159,7 +159,7 @@
   }
 
   function semear() {
-    if (ler("versao", 0) === 2) return;
+    if (ler("versao", 0) === 3) return;
     var base = (window.AERO_PRODUTOS || []);
     /* PROVISÓRIO [EXEMPLO]: estoque inicial da demo (p03, p08 e p14 esgotados; alguns com 1 ou 2) */
     var est = window.AERO_ESTOQUE_INICIAL || { p01: 6, p02: 4, p03: 0, p04: 8, p05: 2, p06: 5, p07: 1, p08: 0, p09: 3, p10: 2,
@@ -174,30 +174,44 @@
       { id: "u_1", nome: "Cliente Exemplo", email: "cliente@exemplo.com", senha: "demo1234", telefone: "62911111111", nascimento: "1990-05-14", cpf: "12345678909", papel: "cliente", endereco: end, aceitaNovidades: true, etiquetas: ["VIP"], observacoes: "Prefere receber à tarde. [EXEMPLO]", aceiteLgpdEm: diasAtras(20), criadoEm: diasAtras(20) },
       { id: "u_2", nome: "Ana Exemplo", email: "ana@exemplo.com", senha: "demo1234", telefone: "62922222222", nascimento: null, cpf: null, papel: "cliente", endereco: { cep: "01000000", rua: "Av. Exemplo", numero: "50", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" }, aceiteLgpdEm: diasAtras(10), criadoEm: diasAtras(10) }
     ];
-    function ped(num, u, dias, status, itens, tipo, rastreio) {
+    /* prazo: dias corridos a partir de hoje (negativo = prazo já vencido); sem prazo, 2 dias úteis (local) ou 7 (correio) */
+    function diaRel(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    function ped(num, u, dias, status, itens, tipo, rastreio, prazo) {
       var sub = itens.reduce(function (s, i) { return s + i.quantidade * i.precoUnit; }, 0);
-      var hist = [{ status: "aguardando_pagamento", em: diasAtras(dias) }, { status: "pago", em: diasAtras(dias) }];
+      var pago = ["pago", "separado", "enviado"].indexOf(status) >= 0;
+      var hist = [{ status: "aguardando_pagamento", em: diasAtras(dias) }];
+      if (pago) hist.push({ status: "pago", em: diasAtras(dias) });
+      else if (status !== "aguardando_pagamento") hist.push({ status: status, em: diasAtras(Math.max(0, dias - 1)) });
       if (status === "separado" || status === "enviado") hist.push({ status: "separado", em: diasAtras(Math.max(0, dias - 1)) });
       if (status === "enviado") hist.push({ status: "enviado", em: diasAtras(Math.max(0, dias - 2)) });
+      var pgSt = pago ? "confirmado" : status === "pagamento_recusado" ? "recusado" : status === "expirado" ? "expirado" : "pendente";
       return { id: "o_" + num, numero: String(num), criadoEm: diasAtras(dias), status: status,
         cliente: { id: u.id, nome: u.nome, email: u.email, telefone: u.telefone, nascimento: u.nascimento },
-        entrega: Object.assign({}, u.endereco, { tipo: tipo, prazo: diasUteis(tipo === "local" ? 2 : 7), rastreio: rastreio || null }),
+        entrega: Object.assign({}, u.endereco, { tipo: tipo, prazo: prazo != null ? diaRel(prazo) : diasUteis(tipo === "local" ? 2 : 7), rastreio: rastreio || null }),
         itens: itens, subtotal: sub, frete: tipo === "local" ? 0 : null, total: sub,
-        pagamento: { metodo: num % 2 ? "pix" : "cartao", parcelas: num % 2 ? 1 : 3, status: "confirmado", pagoEm: diasAtras(dias) },
+        pagamento: { metodo: num % 2 ? "pix" : "cartao", parcelas: num % 2 ? 1 : 3, status: pgSt, pagoEm: pago ? diasAtras(dias) : null },
         historico: hist };
     }
     function it(id, q) { var p = produtos.filter(function (x) { return x.id === id; })[0]; return { produtoId: id, nome: p ? p.nome : id, quantidade: q, precoUnit: p ? p.preco : 0 }; }
+    /* PROVISÓRIO [EXEMPLO] (FARLO-71): pedidos que mostram todos os estados e cores do painel:
+       2 atrasados, 1 que vence hoje, pagos, separados e enviados, 1 pagamento recusado e 1 Pix expirado */
     var pedidos = produtos.length ? [
-      ped(100104, usuarios[1], 0, "pago", [it("p01", 1)], "local"),
-      ped(100103, usuarios[2], 1, "separado", [it("p05", 1), it("p09", 1)], "correio"),
-      ped(100102, usuarios[1], 4, "enviado", [it("p11", 1)], "local"),
-      ped(100101, usuarios[2], 9, "enviado", [it("p02", 2)], "correio", "AA123456789BR")
+      ped(100112, usuarios[1], 0, "pago", [it("p01", 1)], "local", null, 2),
+      ped(100111, usuarios[2], 0, "pago", [it("p06", 1)], "correio", null, 6),
+      ped(100110, usuarios[1], 1, "pago", [it("p04", 1)], "local", null, 0),
+      ped(100109, usuarios[2], 2, "separado", [it("p13", 1)], "correio", null, 4),
+      ped(100108, usuarios[1], 4, "pago", [it("p15", 1), it("p16", 1)], "local", null, -2),
+      ped(100107, usuarios[2], 8, "separado", [it("p05", 1), it("p09", 1)], "correio", null, -1),
+      ped(100106, usuarios[2], 1, "pagamento_recusado", [it("p17", 1)], "correio"),
+      ped(100105, usuarios[1], 2, "expirado", [it("p20", 1)], "local"),
+      ped(100104, usuarios[1], 5, "enviado", [it("p11", 1)], "local", null, -3),
+      ped(100103, usuarios[2], 9, "enviado", [it("p02", 2)], "correio", "AA123456789BR", -2)
     ] : [];
     var notificacoes = pedidos.filter(function (o) { return o.status === "pago"; }).map(function (o) {
-      return notif(o);
+      var n = notif(o); if (o.numero === "100108") n.lida = true; return n;   /* uma já lida, para ver as duas formas */
     });
     gravar("produtos", produtos); gravar("usuarios", usuarios); gravar("pedidos", pedidos);
-    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 2);
+    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 3);
   }
   function fmt(c) { return "R$ " + (c / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function notif(o) {

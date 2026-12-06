@@ -166,7 +166,10 @@
     return p.metodo === "pix" ? "Pix" : "Cartão de crédito" + (p.parcelas > 1 ? " em " + p.parcelas + "x" : " à vista");
   }
   function chip(st) { return '<span class="st st--' + esc(st) + '">' + esc(STATUS_TXT[st] || st) + "</span>"; }
-  function selo(o) { return o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : ""; }
+  /* Cores do painel (FARLO-71): vermelho = atrasado, âmbar = vence hoje. O selo sempre leva o texto. */
+  function venceHoje(o) { return o.sit === "noprazo" && ymd(o.entrega.prazo) === ymd(new Date().toISOString()); }
+  function selo(o) { return o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : venceHoje(o) ? '<span class="soon">Vence hoje</span>' : ""; }
+  function marcaCard(o, base) { return o.sit === "atrasado" ? " " + base + "--late" : venceHoje(o) ? " " + base + "--hoje" : ""; }
   function primeiroNome(n) { return String(n || "").trim().split(/\s+/)[0] || ""; }
 
   /* ---------- carregar ---------- */
@@ -283,7 +286,7 @@
     function nTxt(n) { return ok ? n : '<span aria-hidden="true">–</span><span class="sr-only">carregando</span>'; }
     stats.innerHTML = ST_ENTREGAS.map(function (s) {
       var n = ativos.filter(function (o) { return o.status === s; }).length;
-      return '<li class="stat"><span class="stat__n">' + nTxt(n) + '</span><span class="stat__l">' + STATUS_TXT[s] + "</span></li>";
+      return '<li class="stat stat--' + s + '"><span class="stat__n">' + nTxt(n) + '</span><span class="stat__l">' + STATUS_TXT[s] + "</span></li>";
     }).join("") +
       '<li class="stat' + (atrasados ? " stat--alert" : "") + '"><span class="stat__n">' + nTxt(atrasados) + '</span><span class="stat__l">Atrasados</span></li>' +
       '<li class="stat"><span class="stat__n">' + nTxt(money(ativos.reduce(function (s, o) { return s + o.total; }, 0))) + '</span><span class="stat__l">Vendido</span></li>';
@@ -297,7 +300,7 @@
       var nAtr = abertos.filter(function (o) { return o.sit === "atrasado"; }).length;
       var nHoje = abertos.filter(function (o) { return o.sit !== "atrasado" && ymd(o.entrega.prazo) === hj; }).length;
       sumEl.innerHTML = (nAtr ? '<span class="late">' + plural(nAtr, "atrasado", "atrasados") + "</span>" : "0 atrasados") +
-        " · " + nHoje + " para hoje · " + (abertos.length - nAtr - nHoje) + " nos próximos dias";
+        " · " + (nHoje ? '<span class="soon">' + nHoje + " para hoje</span>" : "0 para hoje") + " · " + (abertos.length - nAtr - nHoje) + " nos próximos dias";
     }
     var ob = $("[data-order]");
     ob.setAttribute("aria-pressed", ordemInvertida ? "true" : "false");
@@ -344,7 +347,7 @@
         "</div>" +
         '<div class="dg__nav"><button class="icon-btn dg__arrow" type="button" data-scroll="-1" aria-label="Pedidos anteriores deste prazo">' + seta(-1) + '</button><button class="icon-btn dg__arrow" type="button" data-scroll="1" aria-label="Próximos pedidos deste prazo">' + seta(1) + "</button></div></div>" +
         '<ul class="dg__track" tabindex="0" aria-label="Pedidos com entrega até ' + ddmm(p) + '">' + g.map(function (o) {
-          return '<li><button class="dcard' + (o.sit === "atrasado" ? " dcard--late" : "") + '" type="button" data-open="' + esc(o.id) + '">' +
+          return '<li><button class="dcard' + marcaCard(o, "dcard") + '" type="button" data-open="' + esc(o.id) + '">' +
             '<span class="dcard__top"><span class="dcard__name">' + esc(o.cliente.nome) + "</span>" + selo(o) + "</span>" +
             '<span class="dcard__items">' + esc(itensTxt(o)) + "</span>" +
             '<span class="dcard__foot"><span class="dcard__meta">nº ' + esc(o.numero) + " · " + totalTxt(o) + "</span>" + chip(o.status) + "</span>" +
@@ -380,7 +383,7 @@
         "</div></div>" +
         '<ul class="ol">' + g.map(function (o) {
           var ent = ENTREGA.indexOf(o.status) >= 0;
-          return '<li><button class="orow' + (o.sit === "atrasado" ? " orow--late" : "") + '" type="button" data-open="' + esc(o.id) + '">' +
+          return '<li><button class="orow' + marcaCard(o, "orow") + '" type="button" data-open="' + esc(o.id) + '">' +
             '<span class="orow__a"><span class="orow__name">' + esc(o.cliente.nome) + "</span>" +
               '<span class="orow__buy">Comprado em ' + ddmm(o.criadoEm) + ", " + hora(o.criadoEm) + "</span>" +
               '<span class="orow__meta">nº ' + esc(o.numero) + " · " + esc(telTxt(o.cliente.telefone)) + "</span></span>" +
@@ -420,7 +423,7 @@
     var m = $("#order-modal");
     $("#order-title").textContent = "Pedido nº " + o.numero;
     var ent = ENTREGA.indexOf(o.status) >= 0;
-    var sitTxt = o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : o.sit === "enviado" ? "Enviado" : o.sit === "noprazo" ? "No prazo" : chip(o.status);
+    var sitTxt = o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : venceHoje(o) ? '<span class="soon">Vence hoje</span>' : o.sit === "enviado" ? "Enviado" : o.sit === "noprazo" ? "No prazo" : chip(o.status);
     var acoes = "";
     if (o.status === "pago") acoes = '<button class="btn btn--block" type="button" data-avancar="separado">Marcar como separado</button>';
     if (o.status === "separado") acoes = local(o)
@@ -461,8 +464,9 @@
   function formRastreio(o, modo) {
     var enviar = modo === "enviar";
     return '<div class="od__envio">' +
-      '<div class="field"><label for="rastreio-cod">Código de rastreio</label>' +
-        '<input id="rastreio-cod" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="AA123456789BR" value="' + esc(o.entrega.rastreio || "") + '" aria-describedby="rastreio-h rastreio-e">' +
+      '<p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>' +
+      '<div class="field"><label for="rastreio-cod">Código de rastreio <span class="ast" aria-hidden="true">*</span></label>' +
+        '<input id="rastreio-cod" type="text" required aria-required="true" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="AA123456789BR" value="' + esc(o.entrega.rastreio || "") + '" aria-describedby="rastreio-h rastreio-e">' +
         '<span class="help" id="rastreio-h">Obrigatório para marcar como enviado. Formato: AA123456789BR.</span>' +
         '<span class="err" id="rastreio-e">Informe o código de rastreio, como AA123456789BR.</span></div>' +
       '<div class="od__envio-b"><button class="btn btn--sm" type="button" data-envio-ok="' + modo + '">' + (enviar ? "Marcar como enviado" : "Salvar código") + "</button>" +
@@ -573,7 +577,7 @@
     return chamar(API.admin.resumoNotificacoes()).then(function (r) {
       var n = +r.naoLidas || 0, mudou = n > N.naoLidas;
       N.naoLidas = n;
-      $("[data-not-tab]").textContent = n ? "Notificações (" + n + ")" : "Notificações";
+      $("[data-not-tab]").innerHTML = n ? 'Notificações <span class="ncount">' + n + "</span>" : "Notificações";
       $("[data-not-tab-sr]").textContent = n ? "Notificações, " + plural(n, "notificação não lida", "notificações não lidas") : "Notificações";
       document.title = n ? "(" + n + ") " + TITULO : TITULO;
       $("[data-not-all]").hidden = aba !== "notificacoes" || !n;

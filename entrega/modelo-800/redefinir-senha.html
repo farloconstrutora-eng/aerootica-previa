@@ -63,18 +63,19 @@
       <div class="acc-card" data-redefinir-pg>
         <h1 class="title acc-title" tabindex="-1">Criar uma senha nova</h1>
         <form class="form co-auth" id="f-redefinir" novalidate>
+          <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
           <p class="muted">Escolha uma senha com pelo menos 8 caracteres.</p>
           <div class="field">
-            <label for="n-senha">Senha nova</label>
+            <label for="n-senha">Senha nova <span class="ast" aria-hidden="true">*</span></label>
             <div class="pass-row">
-              <input id="n-senha" name="senha" type="password" autocomplete="new-password" aria-describedby="n-senha-e">
+              <input id="n-senha" required aria-required="true" name="senha" type="password" autocomplete="new-password" aria-describedby="n-senha-e">
               <button class="btn btn--sm btn--light" type="button" data-ver-senha="n-senha" aria-pressed="false">Mostrar senha</button>
             </div>
             <span class="err" id="n-senha-e">Use pelo menos 8 caracteres.</span>
           </div>
           <div class="field">
-            <label for="n-senha2">Repita a senha</label>
-            <input id="n-senha2" name="senha2" type="password" autocomplete="new-password" aria-describedby="n-senha2-e">
+            <label for="n-senha2">Repita a senha <span class="ast" aria-hidden="true">*</span></label>
+            <input id="n-senha2" required aria-required="true" name="senha2" type="password" autocomplete="new-password" aria-describedby="n-senha2-e">
             <span class="err" id="n-senha2-e">As senhas não são iguais.</span>
           </div>
           <p class="form-alert" data-alert role="alert" hidden></p>
