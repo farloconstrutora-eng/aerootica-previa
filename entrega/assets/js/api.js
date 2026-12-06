@@ -72,6 +72,7 @@
       apagarProduto: function (id) { return http("DELETE", "/admin/produtos/" + encodeURIComponent(id)); },
       enviarFoto: function (id, arquivo) { var f = new FormData(); f.append("foto", arquivo); return http("POST", "/admin/produtos/" + encodeURIComponent(id) + "/fotos", f); },
       apagarFoto: function (id, i) { return http("DELETE", "/admin/produtos/" + encodeURIComponent(id) + "/fotos/" + i); },
+      ordenarFotos: function (id, ordem) { return http("PUT", "/admin/produtos/" + encodeURIComponent(id) + "/fotos/ordem", { ordem: ordem }); },
       ajustarEstoque: function (id, ajuste, motivo) { return http("POST", "/admin/produtos/" + encodeURIComponent(id) + "/estoque", { ajuste: ajuste, motivo: motivo }); },
       clientes: function (f) { return http("GET", "/admin/clientes" + qs(f || {})); },
       resumoClientes: function () { return http("GET", "/admin/clientes/resumo"); },
@@ -117,6 +118,45 @@
     return d.toISOString().slice(0, 10);
   }
   function diasAtras(n) { var d = new Date(Date.now() - n * 864e5); return d.toISOString(); }
+  function hojeLocal() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  /* Preço que vale agora (contrato §2): promocional se preenchido, menor que o normal e dentro de promocaoAte (inclusive) */
+  function precoVigente(p) {
+    var pp = +p.precoPromocional;
+    if (pp > 0 && pp < p.preco && (!p.promocaoAte || String(p.promocaoAte).slice(0, 10) >= hojeLocal())) return pp;
+    return p.preco;
+  }
+  /* Campos novos de produto (precoPromocional em centavos, promocaoAte "AAAA-MM-DD"), validados como o servidor deve validar */
+  function promoDe(d, preco, c) {
+    var out = {};
+    if (d.precoPromocional !== undefined) {
+      var pp = d.precoPromocional === null || d.precoPromocional === "" ? null : Math.round(+d.precoPromocional);
+      if (pp !== null && !(pp > 0 && pp < preco)) c.precoPromocional = "O preço promocional precisa ser maior que zero e menor que o preço normal.";
+      out.precoPromocional = pp;
+    }
+    if (d.promocaoAte !== undefined) {
+      var dt = d.promocaoAte ? String(d.promocaoAte).slice(0, 10) : null;
+      if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) c.promocaoAte = "Data inválida.";
+      out.promocaoAte = dt;
+    }
+    return out;
+  }
+  /* Demo: reduz a foto para 800 px em WebP, como o servidor faz (contrato §7), para caber no localStorage */
+  function reduzirFoto(dataUrl) {
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var k = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight));
+          var c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          var u = c.toDataURL("image/webp", 0.82);
+          ok(/^data:image\/webp/.test(u) ? u : c.toDataURL("image/jpeg", 0.82));
+        } catch (e) { ok(dataUrl); }
+      };
+      img.onerror = function () { ok(dataUrl); };
+      img.src = dataUrl;
+    });
+  }
 
   function semear() {
     if (ler("versao", 0) === 2) return;
@@ -126,7 +166,7 @@
       p11: 7, p12: 1, p13: 4, p14: 0, p15: 5, p16: 3, p17: 6, p18: 2, p19: 1, p20: 4 };
     var produtos = base.map(function (p) {
       return { id: p.id, nome: p.nome, categoria: p.categoria, linha: p.linha, marca: null, preco: Math.round(p.preco * 100),
-        descricao: p.desc || "", fotos: [], estoque: est[p.id] != null ? est[p.id] : 5, ativo: true, criadoEm: diasAtras(30), atualizadoEm: diasAtras(30) };
+        descricao: p.desc || "", fotos: [], precoPromocional: null, promocaoAte: null, estoque: est[p.id] != null ? est[p.id] : 5, ativo: true, criadoEm: diasAtras(30), atualizadoEm: diasAtras(30) };
     });
     var end = { cep: "74000000", rua: "Rua Exemplo", numero: "100", complemento: "", bairro: "Setor Exemplo", cidade: "Goiânia", uf: "GO" };
     var usuarios = [
@@ -311,7 +351,7 @@
           var p = ps.filter(function (x) { return x.id === i.produtoId && x.ativo; })[0];
           var q = Math.max(1, Math.floor(+i.quantidade || 1));
           if (!p || p.estoque < q) falta.push({ produtoId: i.produtoId, disponivel: p ? p.estoque : 0 });
-          else itens.push({ produtoId: p.id, nome: p.nome, quantidade: q, precoUnit: p.preco });
+          else itens.push({ produtoId: p.id, nome: p.nome, quantidade: q, precoUnit: precoVigente(p) });
         });
         if (falta.length) { var er = falha(409, "estoque_insuficiente", "Alguns itens não têm estoque suficiente."); er.itens = falta; throw er; }
         itens.forEach(function (i) { ps.forEach(function (p) { if (p.id === i.produtoId) p.estoque -= i.quantidade; }); });
@@ -409,16 +449,28 @@
         if (["armacoes", "sol"].indexOf(d.categoria) < 0) c.categoria = "Escolha a categoria.";
         if (["propria", "grife"].indexOf(d.linha) < 0) c.linha = "Escolha a linha.";
         if (!(+d.preco > 0)) c.preco = "Informe o preço.";
+        var pr = promoDe(d, Math.round(+d.preco), c);
+        /* foto obrigatória: produto novo nasce escondido e só fica ativo depois de ter foto (contrato §7) */
+        if (d.ativo !== false) c.fotos = "Adicione pelo menos uma foto.";
         if (Object.keys(c).length) throw falha(422, "validacao", "Confira os campos marcados.", c);
         var p = { id: idNovo("p_"), nome: d.nome, categoria: d.categoria, linha: d.linha, marca: d.marca || null, preco: Math.round(+d.preco),
-          descricao: d.descricao || "", fotos: [], estoque: Math.max(0, Math.floor(+d.estoque || 0)), ativo: d.ativo !== false, criadoEm: agora(), atualizadoEm: agora() };
+          precoPromocional: pr.precoPromocional || null, promocaoAte: pr.promocaoAte || null,
+          descricao: d.descricao || "", fotos: [], estoque: Math.max(0, Math.floor(+d.estoque || 0)), ativo: false, criadoEm: agora(), atualizadoEm: agora() };
         return salvarLista("produtos", ler("produtos", []), p);
       }); },
       salvarProduto: function (id, d) { return resposta(function () {
         exigeAdmin(); d = d || {};
         var p = acha("produtos", id, "Produto não encontrado.");
+        var c = {}, preco = d.preco !== undefined ? Math.round(+d.preco) : p.preco;
+        if (!(preco > 0)) c.preco = "Informe o preço.";
+        var pr = promoDe(d, preco, c);
+        if (d.precoPromocional === undefined && p.precoPromocional && p.precoPromocional >= preco) c.precoPromocional = "O preço promocional precisa ser maior que zero e menor que o preço normal.";
+        if (d.ativo === true && !p.fotos.length) c.fotos = "Adicione pelo menos uma foto.";
+        if (Object.keys(c).length) throw falha(422, "validacao", "Confira os campos marcados.", c);
         ["nome", "categoria", "linha", "marca", "descricao", "ativo"].forEach(function (k) { if (d[k] !== undefined) p[k] = d[k]; });
-        if (d.preco !== undefined) p.preco = Math.round(+d.preco);
+        if (pr.precoPromocional !== undefined) p.precoPromocional = pr.precoPromocional;
+        if (pr.promocaoAte !== undefined) p.promocaoAte = pr.promocaoAte;
+        p.preco = preco;
         if (d.estoque !== undefined) p.estoque = Math.max(0, Math.floor(+d.estoque));
         p.atualizadoEm = agora();
         return salvarLista("produtos", ler("produtos", []), p);
@@ -435,11 +487,15 @@
           if (arquivo.size > 5 * 1024 * 1024) return nok(falha(422, "validacao", "A foto passa de 5 MB."));
           var r = new FileReader();
           r.onload = function () {
-            try {
-              var p = acha("produtos", id, "Produto não encontrado.");
-              p.fotos.push({ url: r.result, alt: p.nome }); p.atualizadoEm = agora();
-              salvarLista("produtos", ler("produtos", []), p); ok(copia(p));
-            } catch (e) { nok(e instanceof Erro ? e : falha(507, "sem_espaco", "Sem espaço no navegador para a foto de demonstração.")); }
+            reduzirFoto(r.result).then(function (url) {
+              try {
+                var p = acha("produtos", id, "Produto não encontrado.");
+                p.fotos.push({ url: url, alt: p.nome }); p.atualizadoEm = agora();
+                /* gravar() engole erro de cota; aqui a gravação direta avisa quando a foto não cabe */
+                localStorage.setItem(P + "produtos", JSON.stringify(ler("produtos", []).map(function (x) { return x.id === p.id ? p : x; })));
+                salvarLista("produtos", ler("produtos", []), p); ok(copia(p));
+              } catch (e) { nok(e instanceof Erro ? e : falha(507, "sem_espaco", "Sem espaço no navegador para a foto de demonstração.")); }
+            });
           };
           r.onerror = function () { nok(falha(422, "validacao", "Não deu para ler o arquivo.")); };
           r.readAsDataURL(arquivo);
@@ -447,7 +503,16 @@
       },
       apagarFoto: function (id, i) { return resposta(function () {
         exigeAdmin(); var p = acha("produtos", id, "Produto não encontrado.");
-        p.fotos.splice(+i, 1); return salvarLista("produtos", ler("produtos", []), p);
+        p.fotos.splice(+i, 1);
+        if (!p.fotos.length) p.ativo = false; /* sem foto não fica na loja (contrato §7) */
+        return salvarLista("produtos", ler("produtos", []), p);
+      }); },
+      ordenarFotos: function (id, ordem) { return resposta(function () {
+        exigeAdmin(); var p = acha("produtos", id, "Produto não encontrado.");
+        var ok = Array.isArray(ordem) && ordem.length === p.fotos.length && ordem.slice().sort(function (a, b) { return a - b; }).every(function (v, i) { return +v === i; });
+        if (!ok) throw falha(422, "validacao", "Ordem das fotos inválida.", { ordem: "Mande todos os índices atuais, sem repetir." });
+        p.fotos = ordem.map(function (i) { return p.fotos[+i]; }); p.atualizadoEm = agora();
+        return salvarLista("produtos", ler("produtos", []), p);
       }); },
       ajustarEstoque: function (id, ajuste) { return resposta(function () {
         exigeAdmin(); var p = acha("produtos", id, "Produto não encontrado.");

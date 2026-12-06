@@ -56,6 +56,101 @@
       (idx ? ", detalhe" : "") + '" ' + (extra || 'loading="lazy" decoding="async"') + ">";
   };
 
+  /* ---------- Peças da vitrine usadas pela loja (m800.js) e pela prévia do painel (produtos.js) ----------
+     Uma fonte só para o cliente e a Daniella verem a mesma coisa. Dinheiro em centavos (contrato §1). */
+  A.ACABANDO = 2; /* PROVISÓRIO: "Acabando" = 1 ou 2 peças (a confirmar com a cliente) */
+  function brl(c) { return "R$ " + (c / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  /* "2026-12-06" no fuso do navegador (a loja é de Goiânia; a data da promoção vale até o fim desse dia) */
+  A.hoje = function () {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  };
+  /* Promoção valendo agora: preço promocional entre zero e o preço normal e dentro da data (contrato §2, Produto) */
+  A.promo = function (p) {
+    var por = p && +p.precoPromocional, de = p && +p.preco;
+    if (!(por > 0 && por < de)) return null;
+    if (p.promocaoAte && String(p.promocaoAte).slice(0, 10) < A.hoje()) return null;
+    return { de: de, por: por, off: Math.max(1, Math.round((1 - por / de) * 100)) };
+  };
+  function meta(p) { return [A.cat(p), A.linha(p)].filter(Boolean).join(" · ") || "&nbsp;"; }
+  A.precoAtual = function (p) { var o = A.promo(p); return o ? o.por : p.preco; };
+  /* Bloco de preço. onde: "card" (vitrine), "pdp" (página do produto) ou "cart" (carrinho e resumo).
+     Com promoção: preço normal riscado em cima, preço promocional grande com centavos sobrescritos e o selo "36% OFF". */
+  A.preco = function (p, onde, extra) {
+    var o = A.promo(p), cls = onde === "pdp" ? "pdp__price" : onde === "cart" ? "small muted" : "card__price";
+    if (!o) return '<p class="' + cls + '">' + brl(p.preco) + (extra || "") + "</p>";
+    var r = brl(o.por).split(","), sr = "De " + brl(o.de) + " por " + brl(o.por) + ", " + o.off + "% de desconto";
+    if (onde === "cart") {
+      return '<p class="price price--cart"><span class="sr-only">' + sr + '</span><span aria-hidden="true"><s class="price__old">' + brl(o.de) +
+        '</s> <span class="price__now">' + brl(o.por) + '</span> <span class="price__off">' + o.off + "% OFF</span></span></p>";
+    }
+    return '<div class="price price--' + onde + '"><p class="sr-only">' + sr + "</p>" +
+      '<s class="price__old" aria-hidden="true">' + brl(o.de) + "</s>" +
+      '<p class="price__row" aria-hidden="true"><span class="price__now">' + r[0] + '<sup class="price__c">' + r[1] + "</sup></span>" +
+      '<span class="price__off">' + o.off + "% OFF</span></p>" + (extra ? '<p class="price__extra">' + extra + "</p>" : "") + "</div>";
+  };
+  /* Cartão da vitrine. o.estoque: peças disponíveis; o.wa: link "Avise-me" (só na loja); o.previa: sem links nem botões vivos */
+  A.card = function (p, o) {
+    o = o || {};
+    var n = Math.max(0, o.estoque | 0), fora = n === 0, href = o.previa ? null : "produto.html?id=" + encodeURIComponent(p.id);
+    var link = function (txt, attrs) { return href ? '<a href="' + href + '"' + (attrs || "") + ">" + txt + "</a>" : txt; };
+    return '<li class="card' + (fora ? " card--out" : "") + '">' +
+      '<div class="card__media">' + (href ? '<a href="' + href + '" tabindex="-1" aria-hidden="true">' + A.img(p, 0, "(min-width: 900px) 24vw, 50vw") + "</a>" : A.img(p, 0, "320px")) +
+        (A.promo(p) ? '<span class="promo-tag">Promoção</span>' : "") +
+        (fora ? '<span class="stock-tag">Esgotado</span>' : "") +
+      "</div>" +
+      '<div class="card__body">' +
+        '<p class="card__meta">' + meta(p) + "</p>" +
+        '<h3 class="card__name">' + link(A.esc(p.nome)) + "</h3>" +
+        A.preco(p, "card") +
+        (!fora && n <= A.ACABANDO ? '<p class="stock-few">' + (n === 1 ? "Última unidade" : "Últimas " + n + " unidades") + "</p>" : "") +
+      "</div>" +
+      '<div class="card__actions">' +
+        (fora
+          ? '<button class="btn" type="button" disabled aria-disabled="true">Esgotado</button>' +
+            (o.wa ? '<a class="link link--quiet" href="' + o.wa + '" target="_blank" rel="noopener">Avise-me pelo WhatsApp</a>' : '<span class="link link--quiet">Avise-me pelo WhatsApp</span>')
+          : '<button class="btn" type="button"' + (href ? ' data-add="' + A.esc(p.id) + '"' : " tabindex=\"-1\"") + ">Adicionar ao carrinho</button>" +
+            (href ? '<a class="link link--quiet" href="' + href + '">Ver detalhes</a>' : '<span class="link link--quiet">Ver detalhes</span>')) +
+      "</div>" +
+    "</li>";
+  };
+  /* Galeria da página do produto: foto grande com setas (2 fotos ou mais) e miniaturas. cur = foto aberta */
+  A.galeria = function (p, cur, extra) {
+    var l = (p.fotos || []).filter(function (f) { return f && f.url; }), varias = l.length > 1, temFoto = l.length > 0;
+    cur = Math.max(0, Math.min(cur || 0, l.length - 1));
+    var thumbs = varias ? l.map(function (f, i) {
+      return '<button type="button" class="pdp__thumb" data-photo="' + i + '" aria-label="Foto ' + (i + 1) + " de " + l.length + '" aria-pressed="' + (i === cur) + '">' + A.img(p, i, "96px") + "</button>";
+    }).join("") : "";
+    return '<div class="pdp__gallery' + (varias ? "" : " pdp__gallery--uma") + '">' +
+      '<div class="pdp__main">' + A.img(p, cur, "(min-width: 900px) 50vw, 100vw", extra || 'fetchpriority="high"') +
+        (varias ? '<button class="icon-btn pdp__arrow pdp__arrow--prev" type="button" data-photo-step="-1" aria-label="Foto anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>' +
+          '<button class="icon-btn pdp__arrow pdp__arrow--next" type="button" data-photo-step="1" aria-label="Próxima foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>' +
+          '<p class="pdp__count" aria-hidden="true" data-photo-count>' + (cur + 1) + " / " + l.length + "</p>" : "") +
+        /* sem foto, nada para ampliar: o botão fica desligado (textos-entrega §5) */
+        '<button class="icon-btn pdp__zoom" type="button" data-pdp-zoom aria-label="Ampliar foto"' + (temFoto ? "" : " disabled") + ">" + A.icons.zoom + "</button>" +
+      "</div>" +
+      (varias ? '<div class="pdp__thumbs">' + thumbs + "</div>" : "") +
+    "</div>";
+  };
+  /* Troca a foto aberta da galeria já desenhada em box (setas, miniaturas e contador) */
+  A.galeriaVer = function (box, p, i) {
+    var n = (p.fotos || []).length;
+    if (!n) return 0;
+    i = (i + n) % n;
+    var main = box.querySelector(".pdp__main img, .pdp__main .ph-img");
+    if (main) main.outerHTML = A.img(p, i, "(min-width: 900px) 50vw, 100vw", 'loading="eager"');
+    box.querySelectorAll("[data-photo]").forEach(function (x) { x.setAttribute("aria-pressed", +x.getAttribute("data-photo") === i ? "true" : "false"); });
+    var c = box.querySelector("[data-photo-count]"); if (c) c.textContent = (i + 1) + " / " + n;
+    return i;
+  };
+  /* Cabeça da página do produto: categoria, nome e bloco de preço */
+  A.pdpCabeca = function (p, fora, tag) {
+    var esg = fora ? ' <span class="stock-tag stock-tag--inline">Esgotado</span>' : "";
+    return '<p class="card__meta">' + meta(p) + "</p>" +
+      "<" + (tag || "h1") + ' class="pdp__title">' + A.esc(p.nome) + "</" + (tag || "h1") + ">" +
+      A.preco(p, "pdp", esg);
+  };
+
   A.icons = {
     wa: '<svg class="ico ico-wa" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.42-.08-.12-.27-.2-.57-.34m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.37l-.36-.22-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.17-3.48-8.41Z"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',

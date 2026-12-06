@@ -6,7 +6,7 @@
   var A = window.AERO;
   var API = window.AeroAPI;
   var KEY = "aero800-carrinho";
-  var ACABANDO = 2; /* PROVISÓRIO: "Acabando" = 1 ou 2 peças (a confirmar com a cliente) */
+  var ACABANDO = A.ACABANDO; /* aero.js */
   function money(c) { return API.centavos(c); }
 
   /* ---------- catálogo (AeroAPI.loja.produtos) ---------- */
@@ -48,7 +48,8 @@
     return cart.map(function (i) { return { p: prod(i.id), q: i.q }; }).filter(function (i) { return i.p; });
   }
   function count() { return itens().reduce(function (s, i) { return s + i.q; }, 0); }
-  function subtotal() { return itens().reduce(function (s, i) { return s + i.q * i.p.preco; }, 0); }
+  /* preço que vale agora (promoção dentro da data, aero.js A.precoAtual); o servidor recalcula no pedido */
+  function subtotal() { return itens().reduce(function (s, i) { return s + i.q * A.precoAtual(i.p); }, 0); }
   /* ---------- estoque (o número que veio do servidor) ---------- */
   function est(id) { var p = prod(id); return p ? Math.max(0, p.estoque | 0) : 0; }
   function noCarrinho(id) { for (var i = 0; i < cart.length; i++) if (cart[i].id === id) return cart[i].q; return 0; }
@@ -96,7 +97,7 @@
             '<a href="produto.html?id=' + i.p.id + '" class="cart-item__img">' + A.img(i.p, 0, "80px") + "</a>" +
             '<div class="cart-item__info">' +
               '<p class="cart-item__name"><a href="produto.html?id=' + i.p.id + '">' + A.esc(i.p.nome) + "</a></p>" +
-              '<p class="small muted">' + money(i.p.preco) + "</p>" +
+              A.preco(i.p, "cart") +
               '<div class="cart-item__row">' +
                 '<div class="qty" role="group" aria-label="Quantidade de ' + A.esc(i.p.nome) + '">' +
                   '<button type="button" data-q="-1" data-id="' + i.p.id + '" aria-label="Diminuir quantidade"' + (i.q <= 1 ? " disabled" : "") + ">" + A.icons.minus + "</button>" +
@@ -107,7 +108,7 @@
               "</div>" +
               (i.q >= est(i.p.id) ? '<p class="stock-warn" role="status">' + (est(i.p.id) ? avisoEstoque(est(i.p.id)) : "Esgotou. Remova este item.") + "</p>" : "") +
             "</div>" +
-            '<p class="cart-item__total">' + money(i.q * i.p.preco) + "</p>" +
+            '<p class="cart-item__total">' + money(i.q * A.precoAtual(i.p)) + "</p>" +
           "</li>";
         }).join("") + "</ul>";
         foot.hidden = false;
@@ -136,27 +137,7 @@
   }
 
   /* ---------- cartão de produto ---------- */
-  function card(p) {
-    var n = est(p.id), fora = n === 0;
-    return '<li class="card' + (fora ? " card--out" : "") + '">' +
-      '<div class="card__media"><a href="produto.html?id=' + p.id + '" tabindex="-1" aria-hidden="true">' + A.img(p, 0, "(min-width: 900px) 24vw, 50vw") + "</a>" +
-        (fora ? '<span class="stock-tag">Esgotado</span>' : "") +
-      "</div>" +
-      '<div class="card__body">' +
-        '<p class="card__meta">' + A.cat(p) + " · " + A.linha(p) + "</p>" +
-        '<h3 class="card__name"><a href="produto.html?id=' + p.id + '">' + A.esc(p.nome) + "</a></h3>" +
-        '<p class="card__price">' + money(p.preco) + "</p>" +
-        (!fora && n <= ACABANDO ? '<p class="stock-few">' + (n === 1 ? "Última unidade" : "Últimas " + n + " unidades") + "</p>" : "") +
-      "</div>" +
-      '<div class="card__actions">' +
-        (fora
-          ? '<button class="btn" type="button" disabled aria-disabled="true">Esgotado</button>' +
-            '<a class="link link--quiet" href="' + waAviso(p) + '" target="_blank" rel="noopener">Avise-me pelo WhatsApp</a>'
-          : '<button class="btn" type="button" data-add="' + p.id + '">Adicionar ao carrinho</button>' +
-            '<a class="link link--quiet" href="produto.html?id=' + p.id + '">Ver detalhes</a>') +
-      "</div>" +
-    "</li>";
-  }
+  function card(p) { return A.card(p, { estoque: est(p.id), wa: waAviso(p) }); }
 
   /* Cartões vazios do tamanho dos de verdade, enquanto a vitrine carrega (sem salto de layout) */
   function esqueleto(n) {
@@ -191,7 +172,7 @@
       if (F.categoria && p.categoria !== F.categoria) return false;
       if (F.linha && p.linha !== F.linha) return false;
       /* faixas do filtro em reais (data-v="0-200"); o preço vem em centavos */
-      if (F.preco) { var r = F.preco.split("-"); if (p.preco < +r[0] * 100 || p.preco > +r[1] * 100) return false; }
+      if (F.preco) { var r = F.preco.split("-"); var pa = A.precoAtual(p); if (pa < +r[0] * 100 || pa > +r[1] * 100) return false; }
       return true;
     });
     grid.innerHTML = l.map(card).join("");
@@ -230,24 +211,14 @@
     }
     box.removeAttribute("aria-busy");
     var p = pdpP = prod(pdpP.id) || pdpP;
-    var n = est(p.id), fora = n === 0, temFoto = !!A.foto(p, 0);
+    var n = est(p.id), fora = n === 0;
     pdpQ = Math.max(1, Math.min(pdpQ || 1, n || 1));
+    pdpCur = 0;
     document.title = p.nome + " | Aero Ótica";
-    var thumbs = p.fotos.length > 1 ? p.fotos.map(function (f, i) {
-      return '<button type="button" class="pdp__thumb" data-photo="' + i + '" aria-label="Foto ' + (i + 1) + " de " + p.fotos.length + '" aria-pressed="' + (i === 0) + '">' + A.img(p, i, "96px") + "</button>";
-    }).join("") : "";
     box.innerHTML =
-      '<div class="pdp__gallery' + (thumbs ? "" : " pdp__gallery--uma") + '">' +
-        '<div class="pdp__main">' + A.img(p, 0, "(min-width: 900px) 50vw, 100vw", 'fetchpriority="high"') +
-          /* sem foto, nada para ampliar: o botão fica desligado (textos-entrega §5) */
-          '<button class="icon-btn pdp__zoom" type="button" data-pdp-zoom aria-label="Ampliar foto"' + (temFoto ? "" : " disabled") + ">" + A.icons.zoom + "</button>" +
-        "</div>" +
-        (thumbs ? '<div class="pdp__thumbs">' + thumbs + "</div>" : "") +
-      "</div>" +
+      A.galeria(p, 0) +
       '<div class="pdp__info">' +
-        '<p class="card__meta">' + A.cat(p) + " · " + A.linha(p) + "</p>" +
-        '<h1 class="pdp__title">' + A.esc(p.nome) + "</h1>" +
-        '<p class="pdp__price">' + money(p.preco) + (fora ? ' <span class="stock-tag stock-tag--inline">Esgotado</span>' : "") + "</p>" +
+        A.pdpCabeca(p, fora) +
         (fora
           ? '<div class="pdp__buy">' +
               '<p class="stock-out-msg">Esta peça esgotou. Fale com a gente e avisamos quando voltar.</p>' +
@@ -284,7 +255,6 @@
   function pdpEventos() {
     var box = document.querySelector("[data-pdp]");
     if (!box) return;
-    var cur = 0;
     box.addEventListener("click", function (e) {
       if (e.target.closest("[data-pdp-retry]")) { carregarPdp(); return; }
       var p = pdpP, q = pdpQ;
@@ -299,19 +269,16 @@
         return;
       }
       var t = e.target.closest("[data-photo]");
-      if (t) {
-        cur = +t.getAttribute("data-photo");
-        box.querySelector(".pdp__main img").outerHTML = A.img(p, cur, "(min-width: 900px) 50vw, 100vw", 'loading="eager"');
-        box.querySelectorAll("[data-photo]").forEach(function (x) { x.setAttribute("aria-pressed", x === t ? "true" : "false"); });
-        return;
-      }
-      if (e.target.closest("[data-pdp-zoom]")) { A.zoom(p, cur); return; }
+      if (t) { pdpCur = A.galeriaVer(box, p, +t.getAttribute("data-photo")); return; }
+      var st = e.target.closest("[data-photo-step]");
+      if (st) { pdpCur = A.galeriaVer(box, p, pdpCur + +st.getAttribute("data-photo-step")); return; }
+      if (e.target.closest("[data-pdp-zoom]")) { A.zoom(p, pdpCur); return; }
       if (e.target.closest("[data-pdp-add]")) { add(p.id, q); return; }
       var now = e.target.closest("[data-pdp-now]");
       if (now) { if (!add(p.id, q) && !noCarrinho(p.id)) e.preventDefault(); }
     });
   }
-  var pdpP = null, pdpQ = 1;
+  var pdpP = null, pdpQ = 1, pdpCur = 0;
 
   /* ---------- checkout (spec §3, Loja): Conta → Entrega → Pagamento → Pix → Concluído ---------- */
   /* Tudo pelo AeroAPI: auth.me / login / cadastro, conta.get / salvar, loja.frete, pedidos.criar / pagar / get.
@@ -363,7 +330,7 @@
   /* ---------- resumo lateral ---------- */
   function linhasResumo() {
     if (co.retomada && co.pedido) return co.pedido.itens.map(function (i) { return { nome: i.nome, q: i.quantidade, total: i.quantidade * i.precoUnit, p: prod(i.produtoId) || { fotos: [] } }; });
-    return itens().map(function (i) { return { nome: i.p.nome, q: i.q, total: i.q * i.p.preco, p: i.p }; });
+    return itens().map(function (i) { return { nome: i.p.nome, q: i.q, total: i.q * A.precoAtual(i.p), p: i.p }; });
   }
   function totais() {
     if (co.pedido && (co.retomada || co.chaveCarrinho === chave())) return { sub: co.pedido.subtotal, frete: co.pedido.frete, total: co.pedido.total, freteSabido: true, prazo: co.pedido.entrega && co.pedido.entrega.prazo };
