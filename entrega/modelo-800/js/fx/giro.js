@@ -54,8 +54,9 @@
 
   function desenharProvisorio(ctx, w, h, frac, rotulo) {
     var ang = frac * Math.PI * 2, c = Math.cos(ang), s = Math.sin(ang);
-    var tinta = cor("--ink", "#111"), papel = cor("--paper", "#f5f5f4"), linha = cor("--line-2", "#cfcfcc"), mudo = cor("--mute", "#6b6b6b");
-    ctx.fillStyle = papel; ctx.fillRect(0, 0, w, h);
+    var tinta = cor("--ink", "#111"), linha = cor("--line-2", "#cfcfcc"), mudo = cor("--mute", "#6b6b6b");
+    /* fundo transparente: o palco já tem a cor do papel e a tabela da lente aparece atrás do óculos (FARLO-85) */
+    ctx.clearRect(0, 0, w, h);
     var m = Math.min(w, h), esc = m / 190, ox = w / 2, oy = h * 0.46;
     function proj(p) {
       var x = p[0] * c + p[2] * s, z = -p[0] * s + p[2] * c, k = 420 / (420 - z);

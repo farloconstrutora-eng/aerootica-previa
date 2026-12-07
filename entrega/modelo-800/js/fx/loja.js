@@ -9,7 +9,7 @@
    B. nome letra a letra + título do topo ... topo()
    C. seções entrando aos poucos ............ secoes()
    D. óculos girando com a rolagem .......... giroTopo()      gancho: [data-fx="giro"] no topo
-   E. efeito lente no topo .................. lente()         gancho: .hero
+   E. efeito lente no palco do topo ......... lente()         gancho: .hero .hero__media
    F. cartão troca de ângulo no hover ....... angulo()        gancho: [data-grid] e [data-more]
    G. lupa de zoom na foto do produto ....... lupa()          gancho: [data-pdp] .pdp__main img
    H. galeria arrastável (toque e mouse) .... arrastar()      gancho: [data-pdp] .pdp__main
@@ -35,17 +35,63 @@
   var lenis = null;
   function suave() {
     if (calmo() || !window.Lenis || !G || !ST) return;
-    var pad = parseFloat(getComputedStyle(raiz).scrollPaddingTop) || 0;
-    lenis = new window.Lenis({ lerp: 0.12, anchors: { offset: -pad }, autoRaf: false });
+    /* âncoras: quem cuida é ancoras(), abaixo (a opção "anchors" do Lenis só pega href="#..." puro) */
+    lenis = new window.Lenis({ lerp: 0.12, anchors: false, autoRaf: false });
     lenis.on("scroll", ST.update);
     G.ticker.add(function (t) { lenis.raf(t * 1000); });
     G.ticker.lagSmoothing(0);
-    /* gaveta, janelas e menu rolam sozinhos; com a página travada (modal aberto) a rolagem suave para */
+    /* gaveta, janelas e menu rolam sozinhos; com a página travada (modal aberto) a rolagem suave para.
+       Ao religar, o Lenis parte de onde a página está de verdade (se algo rolou com ele parado, ele não puxa de volta). */
     $$(".drawer__panel, .modal__panel, .mobile-nav").forEach(function (el) { el.setAttribute("data-lenis-prevent", ""); });
+    var travado = false;
     new MutationObserver(function () {
-      if (document.body.classList.contains("is-locked")) lenis.stop(); else lenis.start();
+      var t = document.body.classList.contains("is-locked");
+      if (t === travado) return;
+      travado = t;
+      if (t) lenis.stop();
+      else { lenis.start(); sincronizar(); }
     }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) sincronizar(); });
+    ancoras();
     window.FX_LENIS = lenis;
+  }
+  function sincronizar() {
+    if (lenis) lenis.scrollTo(window.scrollY, { immediate: true, force: true });
+  }
+
+  /* Links para uma seção da mesma página ("#vitrine" ou "index.html#vitrine" estando na inicial),
+     dentro ou fora da gaveta, do menu ou de janela: a gaveta/menu fecha (aero.js) e depois a página
+     rola suave até a seção, no mesmo ponto do salto nativo (scroll-margin-top da seção). */
+  function caminho(p) { return p.replace(/index\.html$/, ""); }
+  function secaoDoLink(a) {
+    var href = a.getAttribute("href");
+    if (!href || href.indexOf("#") < 0 || a.target === "_blank" || a.hasAttribute("download")) return null;
+    var u;
+    try { u = new URL(a.href, location.href); } catch (er) { return null; }
+    if (u.protocol !== location.protocol || u.host !== location.host || caminho(u.pathname) !== caminho(location.pathname) || u.search !== location.search) return null;
+    var id = "";
+    try { id = decodeURIComponent(u.hash.slice(1)); } catch (er) { return null; }
+    if (!id) return null;
+    var el = document.getElementById(id);
+    return el ? { el: el, hash: u.hash } : null;
+  }
+  function ancoras() {
+    /* fase de bolha na window: roda depois do aero.js (fecha gaveta e menu) e do m800.js (filtros da vitrine) */
+    window.addEventListener("click", function (e) {
+      if (!lenis || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest("a[href]");
+      var s = a && secaoDoLink(a);
+      if (!s) return;
+      e.preventDefault();
+      if (location.hash !== s.hash && history.pushState) { try { history.pushState(null, "", s.hash); } catch (er) { /* file:// antigo */ } }
+      /* espera a gaveta terminar de sair (a página destrava) e só então rola */
+      var t0 = Date.now();
+      (function ir() {
+        if (document.body.classList.contains("is-locked") && Date.now() - t0 < 1200) { requestAnimationFrame(ir); return; }
+        if (lenis.isStopped) { lenis.start(); sincronizar(); }
+        lenis.scrollTo(s.el); /* o Lenis já desconta o scroll-margin-top da seção */
+      })();
+    });
   }
 
   /* ---------- B. nome "Aero Ótica" letra a letra e título do topo ---------- */
@@ -100,10 +146,11 @@
 
   /* ---------- E. efeito lente ---------- */
   function lente() {
-    var hero = $(".hero");
+    /* A tabela fica dentro do palco do óculos, atrás do giro (FARLO-85: antes ficava atrás do texto do topo).
+       Assim nenhuma letra cruza o nome, o subtítulo, o texto ou os botões, no computador e no celular. */
+    var hero = $(".hero .hero__media");
     if (!hero || calmo()) return;
-    /* fundo decorativo: uma tabela de letras de exame de vista. Desfocada embaixo; nítida dentro da lente.
-       O conteúdo do topo fica por cima e nunca é desfocado nem coberto. */
+    /* fundo decorativo: uma tabela de letras de exame de vista. Desfocada embaixo; nítida dentro da lente. */
     var LINHAS = ["E", "F P", "T O Z", "L P E D", "P E C F D", "E D F C Z P", "F E L O P Z D", "D E F P O T E C"];
     var tabela = '<div class="fx-lente__tabela">' + LINHAS.map(function (l, i) {
       return '<p style="--i:' + i + '">' + l + "</p>";
