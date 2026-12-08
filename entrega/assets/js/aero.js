@@ -89,6 +89,14 @@
       '<p class="price__row" aria-hidden="true"><span class="price__now">' + r[0] + '<sup class="price__c">' + r[1] + "</sup></span>" +
       '<span class="price__off">' + o.off + "% OFF</span></p>" + (extra ? '<p class="price__extra">' + extra + "</p>" : "") + "</div>";
   };
+  /* Botão "Adicionar ao carrinho" (vitrine e página do produto). Texto num span e a ponta da seta em SVG (aria-hidden):
+     a linha embaixo do texto, a seta e a troca para "Item adicionado" ficam no css/fx.css e no m800.js (FARLO-89). */
+  A.ROTULO_ADD = "Adicionar ao carrinho";
+  A.botaoAdd = function (cls, attrs) {
+    return '<button class="' + cls + ' fx-add" type="button"' + (attrs || "") + '><span class="fx-add__txt">' + A.ROTULO_ADD +
+      '<svg class="fx-add__ponta" viewBox="0 0 8 10" aria-hidden="true" focusable="false"><path d="M1.5 1.5 6.5 5 1.5 8.5" pathLength="1"/></svg>' +
+      "</span></button>";
+  };
   /* Cartão da vitrine. o.estoque: peças disponíveis; o.wa: link "Avise-me" (só na loja); o.previa: sem links nem botões vivos */
   A.card = function (p, o) {
     o = o || {};
@@ -109,7 +117,7 @@
         (fora
           ? '<button class="btn" type="button" disabled aria-disabled="true">Esgotado</button>' +
             (o.wa ? '<a class="link link--quiet" href="' + o.wa + '" target="_blank" rel="noopener">Avise-me pelo WhatsApp</a>' : '<span class="link link--quiet">Avise-me pelo WhatsApp</span>')
-          : '<button class="btn" type="button"' + (href ? ' data-add="' + A.esc(p.id) + '"' : " tabindex=\"-1\"") + ">Adicionar ao carrinho</button>" +
+          : A.botaoAdd("btn", href ? ' data-add="' + A.esc(p.id) + '"' : ' tabindex="-1"') +
             (href ? '<a class="link link--quiet" href="' + href + '">Ver detalhes</a>' : '<span class="link link--quiet">Ver detalhes</span>')) +
       "</div>" +
     "</li>";

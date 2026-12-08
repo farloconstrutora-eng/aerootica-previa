@@ -66,8 +66,64 @@
     if (atual) cart = cart.map(function (i) { return i.id === id ? { id: id, q: novo } : i; });
     else cart.push({ id: id, q: novo });
     save();
-    toast(novo < atual + q ? "Adicionado. " + avisoEstoque(max) : "Adicionado ao carrinho.");
+    /* entrou tudo: o próprio botão avisa ("Item adicionado"); o aviso de baixo fica só para o limite de estoque */
+    if (novo < atual + q) toast("Adicionado. " + avisoEstoque(max));
     return novo - atual;
+  }
+
+  /* ---------- botão "Adicionar ao carrinho" (FARLO-89) ----------
+     Clique: o item entra, o texto vira "Item adicionado" e a linha ganha a ponta de seta (desenho no css/fx.css).
+     Clicar em "Item adicionado" abre a gaveta; adicionar não abre a gaveta sozinho.
+     Volta a "Adicionar ao carrinho" ao recarregar ou 6 s depois do clique (adiado enquanto o mouse está em cima).
+     Se o carrinho já tem todo o estoque da peça, continua "Item adicionado" (não há outra unidade para pôr).
+     Se o item sai do carrinho, volta na hora. */
+  var ADD_MS = 6000, ADD_OK = "Item adicionado";
+  var mouseFino = window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)") : null;
+  function avisar(msg) {
+    var r = document.querySelector("[data-add-sr]");
+    if (!r) {
+      r = document.createElement("p");
+      r.className = "sr-only"; r.setAttribute("role", "status"); r.setAttribute("aria-live", "polite"); r.setAttribute("data-add-sr", "");
+      document.body.appendChild(r);
+    }
+    r.textContent = "";
+    setTimeout(function () { r.textContent = msg; }, 60);
+  }
+  function rotular(b, txt) {
+    var t = b.querySelector(".fx-add__txt");
+    if (t && t.firstChild && t.firstChild.nodeType === 3) t.firstChild.nodeValue = txt; else b.textContent = txt;
+  }
+  function addOk(b, id) {
+    if (!b) return;
+    b.classList.add("is-added");
+    b.setAttribute("data-added", id);
+    b.setAttribute("aria-label", ADD_OK + ". Abrir o carrinho");
+    rotular(b, ADD_OK);
+    avisar("Item adicionado ao carrinho.");
+    addAgendar(b);
+  }
+  function addAgendar(b) {
+    clearTimeout(b.__addT);
+    b.__addT = setTimeout(function () { addVolta(b, false); }, ADD_MS);
+  }
+  function addVolta(b, ja) {
+    clearTimeout(b.__addT);
+    if (!b.isConnected || !b.classList.contains("is-added")) return;
+    var id = b.getAttribute("data-added"), tem = noCarrinho(id);
+    if (!ja && tem) {
+      if (mouseFino && mouseFino.matches && b.matches(":hover")) { addAgendar(b); return; }
+      if (tem >= est(id)) return; /* sem outra unidade: segue levando ao carrinho */
+    }
+    b.classList.remove("is-added");
+    b.removeAttribute("data-added");
+    b.removeAttribute("aria-label");
+    rotular(b, A.ROTULO_ADD);
+  }
+  /* clique num botão de adicionar: devolve true se tratou */
+  function cliqueAdd(b, id, q) {
+    if (b.classList.contains("is-added")) { openCart(); return true; }
+    if (add(id, q) > 0) addOk(b, id);
+    return true;
   }
   function setQ(id, q) {
     var max = est(id);
@@ -116,6 +172,7 @@
       }
     }
     if (document.getElementById("co-form")) summary();
+    document.querySelectorAll(".fx-add.is-added").forEach(function (b) { if (!noCarrinho(b.getAttribute("data-added"))) addVolta(b, true); });
   }
 
   var toastT;
@@ -234,7 +291,7 @@
                 "</div></div>" +
               (n <= ACABANDO ? '<p class="stock-few">' + (n === 1 ? "Última unidade em estoque." : "Últimas " + n + " unidades em estoque.") + "</p>" : "") +
               '<p class="stock-warn" data-pq-warn hidden></p>' +
-              '<button class="btn btn--block" type="button" data-pdp-add="' + p.id + '">Adicionar ao carrinho</button>' +
+              A.botaoAdd("btn btn--block", ' data-pdp-add="' + p.id + '"') +
               '<a class="btn btn--ghost btn--block" href="checkout.html" data-pdp-now="' + p.id + '">Comprar agora</a>' +
             "</div>") +
         '<div class="pdp__about">' +
@@ -273,7 +330,8 @@
       var st = e.target.closest("[data-photo-step]");
       if (st) { pdpCur = A.galeriaVer(box, p, pdpCur + +st.getAttribute("data-photo-step")); return; }
       if (e.target.closest("[data-pdp-zoom]")) { A.zoom(p, pdpCur); return; }
-      if (e.target.closest("[data-pdp-add]")) { add(p.id, q); return; }
+      var pa = e.target.closest("[data-pdp-add]");
+      if (pa) { cliqueAdd(pa, p.id, q); return; }
       var now = e.target.closest("[data-pdp-now]");
       if (now) { if (!add(p.id, q) && !noCarrinho(p.id)) e.preventDefault(); }
     });
@@ -291,7 +349,9 @@
     freteEstado: "sem", /* sem | calculando | ok | erro */
     pedido: null,       /* Pedido criado e ainda aguardando pagamento */
     chaveCarrinho: "",  /* carrinho que gerou o pedido: se mudar, o próximo pagamento cria outro pedido */
-    retomada: false     /* checkout.html?pedido=<id>: pagar um pedido que já existe ("Pagar agora") */
+    retomada: false,    /* checkout.html?pedido=<id>: pagar um pedido que já existe ("Pagar agora") */
+    cad: 1,             /* FARLO-88: passo do cadastro (1 = Seus dados, 2 = Crie seu acesso) */
+    fluxoCad: false     /* etapas do topo com "Seus dados" e "Acesso" (quem chegou sem conta e está criando uma) */
   };
   var STATUS_TXT = { aguardando_pagamento: "Aguardando pagamento", pago: "Pago", separado: "Separado", enviado: "Enviado",
     cancelado: "Cancelado", pagamento_recusado: "Pagamento recusado", expirado: "Expirado" };
@@ -378,18 +438,22 @@
     if (nome === "pix") indicador(4); else if (nome === "ok") indicador(5); else if (nome === "form") indicador(co.passo);
     if (nome !== "form") { window.scrollTo(0, 0); t.focus(); }
   }
+  /* Etapas do topo. Sem conta: Seus dados · Acesso · Entrega · Pagamento · Concluído (FARLO-88). Com conta: Conta · Entrega · ... */
   function indicador(n) {
+    if (n === 1 && co.fluxoCad && co.cad === 2) n = 1.5;
     var pix = $('[data-step-ind="4"]'), comPix = n === 4 || (n >= 3 && metodo() === "pix");
     pix.hidden = !comPix;
-    $("[data-step-n5]").textContent = comPix ? "5" : "4";
-    var total = comPix ? 5 : 4, nomes = { 1: "Conta", 2: "Entrega", 3: "Pagamento", 4: "Pix", 5: "Concluído" };
-    $$("[data-step-ind]").forEach(function (li) {
+    var l1 = $('[data-step-ind="1"]');
+    l1.lastChild.nodeValue = co.fluxoCad ? "Seus dados" : "Conta";
+    $('[data-step-ind="1.5"]').hidden = !co.fluxoCad;
+    var vis = $$("[data-step-ind]").filter(function (li) { return !li.hidden; }), pos = 1;
+    vis.forEach(function (li, i) {
       var k = +li.getAttribute("data-step-ind");
+      li.firstChild.textContent = i + 1;
       li.classList.toggle("is-done", k < n);
-      if (k === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      if (k === n) { li.setAttribute("aria-current", "step"); pos = i + 1; } else li.removeAttribute("aria-current");
     });
-    var pos = n === 5 ? total : n === 4 ? 4 : n;
-    $("[data-step-sr]").textContent = "Passo " + pos + " de " + total + ": " + nomes[n];
+    $("[data-step-sr]").textContent = "Passo " + pos + " de " + vis.length + ": " + vis[pos - 1].lastChild.nodeValue;
   }
   function go(n, semFoco) {
     var f = $("#co-form");
@@ -417,15 +481,63 @@
     $("[data-conta-off]").hidden = u !== null;
     if (u) { $("[data-conta-nome]").textContent = u.nome; $("[data-conta-email]").textContent = u.email; }
     else if (w) { $("[data-conta-nome]").textContent = "Nome Sobrenome"; $("[data-conta-email]").textContent = "nome@exemplo.com.br"; }
+    if (u === null) co.fluxoCad = abaAtual() === "criar";
+    legenda();
+    if (co.passo === 1 && !$('[data-co-view="form"]').hidden) indicador(1);
+  }
+  function abaAtual() { var p = $("[data-auth]:not([hidden])"); return p ? p.getAttribute("data-auth") : "criar"; }
+  /* o título do passo 1 diz o que está na tela */
+  function legenda() {
+    var leg = $('[data-step="1"] .co-legend'); if (!leg) return;
+    leg.textContent = co.usuario !== null ? "Sua conta" : abaAtual() === "entrar" ? "Entrar" : co.cad === 1 ? "Seus dados" : "Crie seu acesso";
+  }
+  function cadPasso(n, foco) {
+    co.cad = n;
+    $$("[data-cad]").forEach(function (d) { d.hidden = +d.getAttribute("data-cad") !== n; });
+    $("[data-cad-acts]").hidden = n !== 2;
+    var al = $('[data-auth="criar"] [data-auth-alert]'); if (al) al.hidden = true;
+    legenda(); indicador(1);
+    if (foco) { var i = $('[data-cad="' + n + '"] input'); if (i) i.focus(); }
+  }
+  function validarCad1() {
+    var nome = $("#r-nome"), tel = $("#r-tel"), nasc = $("#r-nasc");
+    var ok = A.mark(nome, nome.value.trim().length < 2);
+    ok = A.mark(tel, !A.validPhone(tel.value)) && ok;
+    ok = A.mark(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
+    return ok;
+  }
+  function validarCad2() {
+    var em = $("#r-email"), s1 = $("#r-senha"), s2 = $("#r-senha2"), lg = $("#r-lgpd");
+    $("#r-email-e").textContent = "Informe um e-mail válido, como nome@exemplo.com.";
+    var ok = A.mark(em, !emailOk(em.value));
+    ok = A.mark(s1, s1.value.length < 8) && ok;
+    ok = A.mark(s2, s2.value !== s1.value || !s2.value) && ok;
+    ok = A.mark(lg, !lg.checked) && ok;
+    return ok;
+  }
+  function cadAvancar() {
+    var box = $('[data-auth="criar"]'), al = $("[data-auth-alert]", box);
+    if (!validarCad1()) { al.textContent = "Confira os campos marcados."; al.hidden = false; $('[data-cad="1"] [aria-invalid="true"]', box).focus(); return; }
+    cadPasso(2, true);
+  }
+  /* "Repita a senha": avisa no campo assim que dá para comparar */
+  function conferirSenhas() {
+    var s1 = $("#r-senha"), s2 = $("#r-senha2");
+    if (!s2.value) return;
+    if (s2.value === s1.value) A.mark(s2, false);
+    else if (s2.value.length >= s1.value.length) A.mark(s2, true);
   }
   function verificarConta() {
     co.usuario = undefined; pintarConta();
     return API.auth.me().then(function (u) { co.usuario = u; pintarConta(); return u; },
       function () { co.usuario = null; pintarConta(); return null; });
   }
-  function aba(qual) {
-    $$("[data-co-tab]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-co-tab") === qual ? "true" : "false"); });
+  function aba(qual, foco) {
     $$("[data-auth]").forEach(function (p) { p.hidden = p.getAttribute("data-auth") !== qual; });
+    if (co.usuario === null) co.fluxoCad = qual === "criar";
+    legenda();
+    if (co.passo === 1) indicador(1);
+    if (foco) { var i = qual === "criar" ? $('[data-cad="' + co.cad + '"] input') : $("#l-email"); if (i) i.focus(); }
   }
   function emailOk(v) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || "").trim()); }
   /* Erros por campo do servidor (erro.campos) sob o campo certo */
@@ -461,15 +573,8 @@
     var box = $('[data-auth="criar"]'), al = $("[data-auth-alert]", box);
     var nome = $("#r-nome"), em = $("#r-email"), tel = $("#r-tel"), nasc = $("#r-nasc"), s1 = $("#r-senha"), s2 = $("#r-senha2"), lg = $("#r-lgpd");
     al.hidden = true;
-    $("#r-email-e").textContent = "Informe um e-mail válido, como nome@exemplo.com.";
-    var ok = A.mark(nome, nome.value.trim().length < 2);
-    ok = A.mark(em, !emailOk(em.value)) && ok;
-    ok = A.mark(tel, !A.validPhone(tel.value)) && ok;
-    ok = A.mark(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
-    ok = A.mark(s1, s1.value.length < 8) && ok;
-    ok = A.mark(s2, s2.value !== s1.value || !s2.value) && ok;
-    ok = A.mark(lg, !lg.checked) && ok;
-    if (!ok) { al.textContent = "Confira os campos marcados."; al.hidden = false; $('[aria-invalid="true"]', box).focus(); return; }
+    if (!validarCad1()) { cadPasso(1); al.textContent = "Confira os campos marcados."; al.hidden = false; $('[data-cad="1"] [aria-invalid="true"]', box).focus(); return; }
+    if (!validarCad2()) { al.textContent = "Confira os campos marcados."; al.hidden = false; $('[data-cad="2"] [aria-invalid="true"]', box).focus(); return; }
     var n = nasc.value.trim().split("/");
     espera(btn, true, "Criando conta…");
     API.auth.cadastro({ nome: nome.value.trim(), email: em.value.trim(), senha: s1.value, telefone: A.digits(tel.value),
@@ -477,6 +582,8 @@
     }).then(function (u) { espera(btn, false); s1.value = s2.value = ""; depoisDeEntrar(u); }, function (e) {
       espera(btn, false);
       if (e && e.codigo === "email_em_uso") { e.campos = { email: "Já existe uma conta com este e-mail. Tente entrar." }; }
+      var c1 = e && e.campos && (e.campos.nome || e.campos.telefone || e.campos.nascimento);
+      if (c1) cadPasso(1);
       var marcou = errosCampos(e && e.campos, { nome: "r-nome", email: "r-email", telefone: "r-tel", nascimento: "r-nasc", senha: "r-senha", aceiteLgpd: "r-lgpd" });
       al.textContent = e && e.codigo === "email_em_uso" ? "Este e-mail já tem conta." : e && e.status === 422 ? "Confira os campos marcados." : (e && e.mensagem) || "Sem conexão com o servidor. Confira a internet e tente de novo.";
       al.hidden = false;
@@ -853,7 +960,9 @@
       var t = e.target;
       var nx = t.closest("[data-next]"); if (nx) { avancar(+nx.getAttribute("data-next")); return; }
       var pv = t.closest("[data-prev]"); if (pv) { go(+pv.getAttribute("data-prev")); return; }
-      var tb = t.closest("[data-co-tab]"); if (tb) { aba(tb.getAttribute("data-co-tab")); return; }
+      var tb = t.closest("[data-co-tab]"); if (tb) { aba(tb.getAttribute("data-co-tab"), true); return; }
+      if (t.closest("[data-cad-next]")) { cadAvancar(); return; }
+      if (t.closest("[data-cad-prev]")) { cadPasso(1, true); return; }
       if (t.closest("[data-entrar]")) { entrar(t.closest("[data-entrar]")); return; }
       if (t.closest("[data-criar]")) { criarConta(t.closest("[data-criar]")); return; }
       var vs = t.closest("[data-ver-senha]");
@@ -871,6 +980,7 @@
     });
     f.addEventListener("input", function (e) {
       if (e.target.getAttribute("aria-invalid") === "true") A.mark(e.target, false);
+      if (e.target.id === "r-senha" || e.target.id === "r-senha2") conferirSenhas();
       if (e.target === f.cep) {
         var d = A.digits(f.cep.value);
         calcularFrete(d);
@@ -889,7 +999,8 @@
       if (co.passo === 1) {
         if (co.usuario) { avancar(2); return; }
         var ativa = $("[data-auth]:not([hidden])");
-        if (ativa && ativa.getAttribute("data-auth") === "criar") criarConta($("[data-criar]")); else entrar($("[data-entrar]"));
+        if (ativa && ativa.getAttribute("data-auth") === "criar") { if (co.cad === 1) cadAvancar(); else criarConta($("[data-criar]")); }
+        else entrar($("[data-entrar]"));
         return;
       }
       if (co.passo === 2) { avancar(3); return; }
@@ -999,7 +1110,7 @@
       if (e.target.closest("[data-cat-retry]")) { iniciarCatalogo(); return; }
       if (e.target.closest("[data-cart-open]")) { openCart(); return; }
       var a = e.target.closest("[data-add]");
-      if (a) { add(a.getAttribute("data-add"), 1); return; }
+      if (a) { cliqueAdd(a, a.getAttribute("data-add"), 1); return; }
       var q = e.target.closest("[data-q]");
       if (q) { var it = cart.filter(function (i) { return i.id === q.getAttribute("data-id"); })[0]; if (it) setQ(it.id, it.q + +q.getAttribute("data-q")); var again = document.querySelector('[data-q="' + q.getAttribute("data-q") + '"][data-id="' + q.getAttribute("data-id") + '"]'); if (again && !again.disabled) again.focus(); return; }
       var r = e.target.closest("[data-remove]");

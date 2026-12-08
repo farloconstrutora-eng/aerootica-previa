@@ -123,6 +123,25 @@ html.lenis-smooth { scroll-behavior: auto !important; }
 }
 @keyframes fx-flash { 0% { opacity: 0; } 25% { opacity: .16; } 100% { opacity: 0; } }
 
+/* ---------- botão "Adicionar ao carrinho" (FARLO-89) ----------
+   Linha embaixo do texto no hover e no foco (mesmo traço do menu). Depois do clique: "Item adicionado",
+   a linha fica e a ponta da direita desenha a cabeça da seta. No toque (sem hover), a linha só aparece com a seta. */
+.fx-add__txt { position: relative; display: inline-block; }
+.fx-add__txt::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 1px; background: currentColor;
+  transform: scaleX(0); transform-origin: left; transition: transform .3s cubic-bezier(.2,.7,.2,1);
+}
+.fx-add__ponta {
+  position: absolute; right: -1.2px; bottom: -8.5px; width: 6.4px; height: 8px; overflow: visible; pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 1px; stroke-linecap: round; stroke-linejoin: round;
+}
+.fx-add__ponta path { vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .12s linear; }
+@media (hover: hover) and (pointer: fine) { .fx-add:hover .fx-add__txt::after { transform: scaleX(1); } }
+.fx-add:focus-visible .fx-add__txt::after, .fx-add.is-added .fx-add__txt::after { transform: scaleX(1); }
+.fx-add.is-added .fx-add__ponta path { stroke-dashoffset: 0; transition: stroke-dashoffset .28s cubic-bezier(.4,0,.2,1) .26s; }
+.fx-add.is-added .fx-add__txt { animation: fx-add-troca .26s cubic-bezier(.2,.7,.2,1); }
+@keyframes fx-add-troca { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 /* ---------- movimento reduzido: nada se move ---------- */
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
@@ -131,4 +150,7 @@ html.lenis-smooth { scroll-behavior: auto !important; }
   .fx-flash::after { animation: none; }
   .card__media .ph-img { transition: none !important; transform: none !important; }
   .fx-ang { transition: none; }
+  /* botão: o texto troca e a seta aparece pronta */
+  .fx-add__txt::after, .fx-add__ponta path, .fx-add.is-added .fx-add__ponta path { transition: none !important; }
+  .fx-add.is-added .fx-add__txt { animation: none; }
 }

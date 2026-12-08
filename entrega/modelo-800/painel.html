@@ -62,7 +62,6 @@
             <p class="ptab-help" data-tab-help></p>
             <p class="ptab-sum" data-tab-sum></p>
           </div>
-          <button class="btn btn--sm btn--ghost ptab-order" type="button" data-order aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><span data-order-label>Ordem: mais próximo primeiro</span></button>
           <button class="btn btn--sm" type="button" data-prod-new hidden>Novo produto</button>
           <button class="btn btn--sm btn--ghost" type="button" data-not-all hidden>Marcar todas como lidas</button>
         </div>
@@ -71,22 +70,41 @@
         <!-- Entregas e Histórico (demo v5), agora com os pedidos do AeroAPI.admin.pedidos -->
         <div data-orders-wrap>
           <ul class="stats" data-stats></ul>
-          <div class="pfilters" data-orders-filters>
-            <div class="pfilter">
-              <span class="pfilter__l" id="f-sit">Situação</span>
+          <!-- FARLO-88: busca no topo da aba, filtros em chips. Entregas: Mostrar + Ver como. Histórico: Status + Período. -->
+          <div class="pfilters pfilters--ped" data-orders-filters>
+            <div class="pfilter pfilter--row pfilter--busca">
+              <label class="psearch" for="busca-ped"><span class="pfilter__l">Buscar pedido</span></label>
+              <div class="psearch__box">
+                <svg class="psearch__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="busca-ped" type="search" placeholder="Nome do cliente, nº, telefone, produto ou rastreio" data-search autocomplete="off" spellcheck="false" aria-describedby="busca-ped-h">
+                <button class="psearch__x" type="button" data-search-clear hidden aria-label="Limpar a busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+              </div>
+              <span class="sr-only" id="busca-ped-h">A lista filtra enquanto você digita. Não precisa de acento nem de maiúscula.</span>
+            </div>
+            <div class="pfilter" data-sit-box>
+              <span class="pfilter__l" id="f-sit">Mostrar</span>
               <div class="tabs" role="group" aria-labelledby="f-sit" data-sit-filter></div>
             </div>
-            <div class="pfilter">
+            <div class="pfilter" data-st-box>
               <span class="pfilter__l" id="f-st">Status</span>
               <div class="tabs" role="group" aria-labelledby="f-st" data-status-filter></div>
             </div>
-            <div class="pfilter pfilter--row">
+            <div class="pfilter" data-per-box hidden>
+              <span class="pfilter__l" id="f-per">Período da compra</span>
+              <div class="tabs" role="group" aria-labelledby="f-per" data-per-filter></div>
+            </div>
+            <div class="pfilter" data-view-box>
+              <span class="pfilter__l" id="f-view">Ver como</span>
+              <div class="tabs" role="group" aria-labelledby="f-view" data-view-filter></div>
+            </div>
+            <div class="pfilter pfilter--row" data-dates-box hidden>
               <fieldset class="pdates">
-                <legend class="pfilter__l" data-date-label>Prazo de entrega</legend>
+                <legend class="pfilter__l">Data da compra</legend>
                 <label class="pdate"><span>De</span><input type="date" data-date-de></label>
                 <label class="pdate"><span>Até</span><input type="date" data-date-ate></label>
               </fieldset>
-              <label class="psearch" data-search-wrap hidden><span class="pfilter__l">Buscar</span><input type="search" placeholder="Nome, telefone, item, nº do pedido ou endereço" data-search autocomplete="off"></label>
+            </div>
+            <div class="pfilter pfilter--end">
               <button class="link link--quiet" type="button" data-clear-filters>Limpar filtros</button>
             </div>
           </div>

@@ -396,7 +396,7 @@ body.is-locked { overflow: hidden; }
 .field .err { font-size: .82rem; color: var(--danger); display: none; }
 .field.is-invalid input { border-color: var(--danger); }
 .field.is-invalid .err { display: block; }
-.row-2 { display: grid; gap: 1.1rem; }
+.row-2 { display: grid; gap: 1.1rem; align-items: start; }
 @media (min-width: 560px) { .row-2 { grid-template-columns: 1fr 1fr; } .row-2--a { grid-template-columns: 1fr 2fr; } }
 .check { display: grid; grid-template-columns: 22px 1fr; gap: .75rem; align-items: start; font-size: .88rem; color: var(--ink-2); cursor: pointer; }
 .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); }
@@ -1720,4 +1720,211 @@ body { line-height: 1.6; }
   .site-header .icon-btn, .header-conta, .header-panel { width: 44px; height: 44px; min-height: 44px; }
   .header-actions { gap: 0; }
   .admin-header .header-actions { gap: .4rem; } /* Loja e Sair não colam no celular */
+}
+
+/* ===== FARLO-88 (07/12): Entregas em quadro por dia, busca de pedido =====
+   Quadro como o de tarefas do Multica: uma coluna por dia de entrega, rolagem para o lado.
+   Cores do FARLO-71: vermelho = Atrasados, âmbar = Hoje, verde = Enviados. */
+.pfilters--ped { grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .pfilters--ped { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-4) var(--sp-6); }
+  .pfilters--ped > .pfilter { flex: 0 1 auto; }
+  .pfilters--ped > .pfilter[hidden] { display: none; }
+  .pfilters--ped .pfilter--busca, .pfilters--ped .pfilter--row { flex-basis: 100%; }
+  .pfilters--ped .tabs { flex-wrap: wrap; overflow: visible; padding-bottom: 0; }
+  .pfilters--ped .pfilter--end { margin-left: auto; }
+}
+.pfilter--busca { display: grid; gap: .45rem; }
+.pfilter--end { align-self: end; }
+.psearch__box { position: relative; display: flex; align-items: center; max-width: 40rem; }
+.psearch__ico { position: absolute; left: .8rem; width: 18px; height: 18px; color: var(--mute); pointer-events: none; }
+.psearch__box input {
+  width: 100%; min-height: 48px; padding: .5rem 3rem .5rem 2.6rem; border: 1px solid var(--line-2); border-radius: var(--radius);
+  background: var(--white); color: var(--ink); font-size: 1rem;
+}
+.psearch__box input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.psearch__box input::-webkit-search-cancel-button { display: none; }
+.psearch__x { position: absolute; right: 2px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: var(--ink-2); border-radius: var(--radius); }
+.psearch__x svg { width: 18px; height: 18px; }
+.psearch__x:hover { color: var(--ink); background: var(--paper); }
+.psearch__x[hidden] { display: none; }
+.chip__n { font-variant-numeric: tabular-nums; opacity: .7; margin-left: .15rem; }
+mark { background: #fde68a; color: var(--ink); border-radius: 2px; padding: 0 1px; }  /* #111112 sobre #fde68a = 15:1 */
+.empty--busca p { color: var(--ink-2); }
+.empty__acts { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+
+/* barra do quadro: atalhos para cada coluna, posição ("2 de 5") e setas */
+.kb-bar { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.kb-bar[hidden] { display: none; }
+.kb-jump { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; min-width: 0; padding: 2px; }
+.kb-jump::-webkit-scrollbar { display: none; }
+.kb-go {
+  flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 40px; padding: 0 .85rem; border-radius: 99px;
+  border: 1px solid var(--line-2); background: var(--white); color: var(--ink-2); font-size: .85rem; white-space: nowrap;
+}
+.kb-go:hover { border-color: var(--ink); color: var(--ink); }
+.kb-go[aria-current="true"] { border-color: var(--ink); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.kb-go__n { min-width: 22px; height: 22px; padding: 0 .35rem; border-radius: 99px; background: var(--paper-2); color: var(--ink); font-size: .75rem; font-weight: 600; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.admin .kb-go--late .kb-go__n { background: var(--c-red); color: #fff; }
+.admin .kb-go--hoje .kb-go__n { background: var(--c-amber); color: #111112; }
+.admin .kb-go--env .kb-go__n { background: var(--c-green); color: #fff; }
+.kb-pos { flex: none; font-size: .8rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.kb-pos:empty { display: none; }
+.kb-arrows { display: flex; gap: .35rem; flex: none; }
+.kb-arrow { border: 1px solid var(--line-2); background: var(--white); }
+.kb-arrow svg { width: 18px; height: 18px; }
+.kb-arrow[disabled] { opacity: .35; cursor: default; }
+.kb-bar--cabe .kb-arrows, .kb-bar--cabe .kb-pos { display: none; }
+
+/* o quadro */
+.kb {
+  display: flex; gap: var(--sp-3); align-items: flex-start; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; scroll-padding: 0 2px; padding: 2px 2px var(--sp-3);
+  scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+}
+.kb:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.kb-col {
+  flex: 0 0 300px; min-width: 0; scroll-snap-align: start; background: var(--paper-2); border-radius: var(--radius-lg);
+  padding: var(--sp-2); display: grid; gap: var(--sp-2); border-top: 3px solid var(--line-2);
+}
+.kb-col__head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .35rem .45rem .15rem; }
+.kb-col__t { font-family: var(--sans); font-size: .95rem; font-weight: 600; color: var(--ink); display: flex; align-items: baseline; gap: .4rem; }
+.kb-col__d { font-weight: 400; font-size: .82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.kb-col__n { font-size: .78rem; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kb-col__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.admin .kb-col--late { border-top-color: var(--c-red); background: #fbeceb; }
+.admin .kb-col--late .kb-col__t { color: var(--c-red); }
+.admin .kb-col--hoje { border-top-color: var(--c-amber); background: #fdf3e1; }
+.admin .kb-col--hoje .kb-col__t { color: var(--c-amber-text); }
+.admin .kb-col--env { border-top-color: var(--c-green); }
+.admin .kb-col--env .kb-col__t { color: var(--c-green); }
+
+/* card compacto do pedido */
+.kcard {
+  width: 100%; text-align: left; display: grid; gap: .3rem; padding: .75rem .85rem; background: var(--white);
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; color: var(--ink);
+  transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.kcard:hover { border-color: var(--line-2); box-shadow: var(--shadow-sm); }
+.kcard:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.admin .kcard--late { box-shadow: inset 3px 0 0 var(--c-red); }
+.admin .kcard--hoje { box-shadow: inset 3px 0 0 var(--c-amber); }
+.kcard__top { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.kcard__num { font-size: .75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.kcard__venc { font-size: .75rem; font-weight: 600; color: var(--c-red, #b42318); white-space: nowrap; }
+.kcard__d { font-size: .75rem; color: var(--ink-2); white-space: nowrap; }
+.kcard__name { font-size: 1rem; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.kcard__items { font-size: .82rem; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcard__hit { font-size: .8rem; color: var(--ink-2); }
+.kcard__foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .15rem; }
+.kcard__total { font-weight: 500; font-variant-numeric: tabular-nums lining-nums; }
+.kcard .st { min-height: 22px; font-size: .66rem; padding: 0 .55rem; }
+.kcard__ent { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; color: var(--ink-2); }
+.kcard__ent svg { width: 15px; height: 15px; flex: none; }
+
+/* celular: coluna com ~85% da largura, encaixando ao rolar */
+@media (max-width: 639px) {
+  .kb { scroll-snap-type: x mandatory; gap: var(--sp-2); margin: 0 calc(var(--gutter) * -1); padding-left: var(--gutter); padding-right: var(--gutter); scroll-padding: 0 var(--gutter); }
+  .kb-col { flex-basis: 85%; }
+  .kb-arrows { display: none; }
+  .kb-bar { flex-wrap: wrap; gap: var(--sp-2); }
+  .kb-jump { flex-basis: 100%; order: 2; }
+  .kb-go { min-height: 44px; }
+}
+
+/* "Lista por dia": as mesmas colunas uma embaixo da outra, com o nome do dia preso no topo ao rolar */
+.kb-wrap--lista .kb { display: grid; overflow: visible; padding: 0; margin: 0; gap: var(--sp-5); scroll-snap-type: none; }
+.kb-wrap--lista .kb-col { background: transparent; padding: 0; border-top: 0; gap: var(--sp-2); }
+.kb-wrap--lista .kb-col__head {
+  position: sticky; top: var(--header); z-index: 5; background: var(--paper); padding: .6rem .2rem; margin: 0;
+  border-bottom: 2px solid var(--line-2);
+}
+@media (min-width: 900px) { .kb-wrap--lista .kb-col__head { top: calc(var(--header) + 64px); } }
+.admin .kb-wrap--lista .kb-col--late .kb-col__head { border-bottom-color: var(--c-red); }
+.admin .kb-wrap--lista .kb-col--hoje .kb-col__head { border-bottom-color: var(--c-amber); }
+.admin .kb-wrap--lista .kb-col--env .kb-col__head { border-bottom-color: var(--c-green); }
+.kb-wrap--lista .kb-col__list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.kb-wrap--lista .kb-col__t { font-size: 1.05rem; }
+
+@media (prefers-reduced-motion: reduce) { .kcard { transition: none; } }
+
+/* ===== FARLO-88: Histórico em lista (uma linha por pedido, ordenar pelo cabeçalho) =====
+   Celular: card de 2 linhas (cliente e total em cima; data, nº e status embaixo). Sem tabela com rolagem lateral. */
+.hlist { display: grid; gap: var(--sp-2); }
+.hhead { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.hhead > span:empty, .hhead__k { display: none; }
+.hsort {
+  display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; padding: 0 .8rem; border: 1px solid var(--line-2);
+  border-radius: 99px; background: var(--white); color: var(--ink-2); font-size: .82rem;
+}
+.hsort:hover { border-color: var(--ink); color: var(--ink); }
+.hsort.is-on { border-color: var(--ink); background: var(--ink); color: var(--white); }
+.hsort__i { font-size: .9rem; line-height: 1; }
+.hsort:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hrows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.hrow {
+  width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: .3rem .75rem; align-items: center;
+  padding: .8rem 1rem; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); cursor: pointer;
+  transition: border-color .2s var(--ease);
+}
+.hrow:hover { border-color: var(--line-2); }
+.hrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.admin .hrow--late { box-shadow: inset 3px 0 0 var(--c-red); }
+.admin .hrow--hoje { box-shadow: inset 3px 0 0 var(--c-amber); }
+/* celular: linha 1 = cliente | total; linha 2 = data · nº | status */
+.hrow__cli { grid-column: 1 / 3; grid-row: 1; min-width: 0; display: grid; }
+.hrow__nome { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow__hit { font-size: .78rem; color: var(--ink-2); }
+.hrow__total { grid-column: 3; grid-row: 1; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.hrow__data, .hrow__num { grid-row: 2; font-size: .8rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.hrow__data { grid-column: 1; }
+.hrow__num { grid-column: 2; }
+.hrow__st { grid-column: 3; grid-row: 2; justify-self: end; }
+.hrow__h, .hrow__itens, .hrow__pag, .hrow__ent { display: none; }
+.hrow .st { min-height: 22px; font-size: .66rem; padding: 0 .55rem; }
+.hmore { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; padding: var(--sp-4) 0; }
+.hmore__t { font-size: .85rem; color: var(--ink-2); }
+
+@media (min-width: 900px) {
+  .hhead, .hrow {
+    grid-template-columns: 6.5rem 5.5rem minmax(0, 1.3fr) minmax(0, 1.4fr) 8rem 5rem 11.5rem minmax(0, 1fr);
+    gap: .75rem; align-items: center;
+  }
+  .hhead { display: grid; padding: 0 1rem; }
+  .hhead > span:empty { display: block; }
+  .hhead__k { display: block; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+  .hhead__r { text-align: right; }
+  .hsort { min-height: 36px; padding: 0 .5rem; border-color: transparent; background: transparent; font-size: .66rem; letter-spacing: .14em; text-transform: uppercase; margin-left: -.5rem; }
+  .hhead__r .hsort { margin: 0 -.5rem 0 0; }
+  .hsort.is-on { background: transparent; color: var(--ink); border-color: transparent; font-weight: 600; }
+  .hsort:hover { border-color: var(--line-2); }
+  .hrow { padding: .7rem 1rem; }
+  .hrow > span { grid-row: auto; grid-column: auto; padding: 0; }
+  .hrow__h, .hrow__itens, .hrow__pag, .hrow__ent { display: inline; }
+  .hrow__data { font-size: .85rem; color: var(--ink); }
+  .hrow__h { color: var(--ink-2); }
+  .hrow__itens, .hrow__ent, .hrow__pag { font-size: .82rem; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow__st { justify-self: start; max-width: 100%; }
+  .hrow__st .st { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) { .hrow { transition: none; } }
+
+/* ===== FARLO-88: criar conta em dois passos (checkout e entrar.html) ===== */
+.cad { display: grid; gap: 1.1rem; }
+.cad[hidden] { display: none; }
+.co-switch { color: var(--ink-2); margin: -.25rem 0 0; }
+.co-switch .link { padding: .6rem 0; min-height: 44px; }
+.cad__acts { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.cad__acts[hidden] { display: none; }
+.cad__acts .btn:not(.btn--light) { flex: 1 1 8rem; }
+.cad__acts .btn--light { flex: 0 0 auto; }
+.cad__acts [hidden] { display: none; }
+.cad-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.cad-t { font-family: var(--serif); font-size: 1.5rem; line-height: 1.15; }
+.cad-t:focus { outline: none; }
+.cad-prog { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+/* etapas do topo: 5 ou 6 no celular (Seus dados, Acesso, Entrega, Pagamento, [Pix], Concluído) */
+@media (max-width: 559px) {
+  .steps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .steps li[hidden] { display: none; }
 }

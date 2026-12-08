@@ -103,8 +103,36 @@
         : origem === "painel" ? "Entre com a conta da loja para abrir o painel."
         : q === "criar" ? "Com a conta, você acompanha seus pedidos e não digita o endereço de novo." : "Acompanhe seus pedidos e compre mais rápido.";
       if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + (q === "criar" ? "#criar" : ""));
-      if (foco) $("input", q === "criar" ? fc : fe).focus();
+      if (foco) $("input", q === "criar" ? $('[data-cad="' + cad + '"]', fc) : fe).focus();
     }
+    /* Criar conta em dois passos (FARLO-88): 1 = Seus dados, 2 = Crie seu acesso. "Voltar" não apaga nada. */
+    var cad = 1;
+    function cadPasso(n, foco) {
+      cad = n;
+      $$("[data-cad]", fc).forEach(function (d) { d.hidden = +d.getAttribute("data-cad") !== n; });
+      $("[data-cad-t]", fc).textContent = n === 1 ? "Seus dados" : "Crie seu acesso";
+      $("[data-cad-prog]", fc).textContent = "Passo " + n + " de 2";
+      $("[data-cad-prev]", fc).hidden = n === 1;
+      $("[data-cad-ok]", fc).textContent = n === 1 ? "Continuar" : "Criar conta";
+      $("[data-cad-ok]", fc).classList.toggle("btn--block", n === 1);
+      alerta(fc, "");
+      if (foco) $('[data-cad="' + n + '"] input', fc).focus();
+    }
+    function cad1Ok() {
+      var nome = $("#r-nome"), tel = $("#r-tel"), nasc = $("#r-nasc");
+      var ok = marca(nome, nome.value.trim().length < 2);
+      ok = marca(tel, !A.validPhone(tel.value)) && ok;
+      ok = marca(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
+      return ok;
+    }
+    fc.addEventListener("click", function (e) { if (e.target.closest("[data-cad-prev]")) cadPasso(1, true); });
+    /* "Repita a senha": avisa no campo assim que dá para comparar */
+    fc.addEventListener("input", function (e) {
+      if (e.target.id !== "r-senha" && e.target.id !== "r-senha2") return;
+      var s1 = $("#r-senha"), s2 = $("#r-senha2");
+      if (!s2.value) return;
+      if (s2.value === s1.value) marca(s2, false); else if (s2.value.length >= s1.value.length) marca(s2, true);
+    });
     pg.addEventListener("click", function (e) {
       var t = e.target.closest("[data-tab]");
       if (t) aba(t.getAttribute("data-tab"), true);
@@ -145,10 +173,9 @@
       var nome = $("#r-nome"), em = $("#r-email"), tel = $("#r-tel"), nasc = $("#r-nasc"), s1 = $("#r-senha"), s2 = $("#r-senha2"), lg = $("#r-lgpd");
       var btn = $('[type="submit"]', fc);
       alerta(fc, "");
-      var ok = marca(nome, nome.value.trim().length < 2);
-      ok = marca(em, !emailOk(em.value)) && ok;
-      ok = marca(tel, !A.validPhone(tel.value)) && ok;
-      ok = marca(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
+      if (!cad1Ok()) { cadPasso(1); alerta(fc, "Confira os campos marcados."); focaInvalido(fc); return; }
+      if (cad === 1) { cadPasso(2, true); return; }
+      var ok = marca(em, !emailOk(em.value));
       ok = marca(s1, s1.value.length < 8) && ok;
       ok = marca(s2, !s2.value || s2.value !== s1.value) && ok;
       ok = marca(lg, !lg.checked) && ok;
@@ -161,6 +188,7 @@
       }, function (err) {
         espera(btn, false);
         if (err && err.codigo === "email_em_uso") err.campos = { email: "Já existe uma conta com este e-mail. Tente entrar." };
+        if (err && err.campos && (err.campos.nome || err.campos.telefone || err.campos.nascimento)) cadPasso(1);
         var marcou = errosServidor(err && err.campos, { nome: "r-nome", email: "r-email", telefone: "r-tel", nascimento: "r-nasc", senha: "r-senha", aceiteLgpd: "r-lgpd" });
         alerta(fc, err && err.codigo === "email_em_uso" ? "Este e-mail já tem conta." : err && err.status === 422 ? "Confira os campos marcados." : msg(err));
         if (!marcou) btn.focus();
