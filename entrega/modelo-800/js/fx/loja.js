@@ -13,7 +13,7 @@
    F. cartão troca de ângulo no hover ....... angulo()        gancho: [data-grid] e [data-more]
    G. lupa de zoom na foto do produto ....... lupa()          gancho: [data-pdp] .pdp__main img
    H. galeria arrastável (toque e mouse) .... arrastar()      gancho: [data-pdp] .pdp__main
-   I. giro de 360° nas peças-destaque ....... giroPeca()      dados: produto.giro (lista de quadros) ou DESTAQUE_PROVISORIO */
+   I. 360° como opção da galeria ............ giroPeca()      dados: produto.giro (lista de quadros) ou DESTAQUE_PROVISORIO */
 (function () {
   "use strict";
 
@@ -275,7 +275,8 @@
       function pintar() {
         raf = 0;
         var img = main.querySelector(":scope > img");
-        if (!img) { l.classList.remove("is-on"); return; }
+        /* no modo 360° a lupa não liga: ela é só das fotos */
+        if (!img || main.classList.contains("fx-modo-360")) { l.classList.remove("is-on"); return; }
         var r = img.getBoundingClientRect(), mx = ex - r.left, my = ey - r.top;
         if (mx < 0 || my < 0 || mx > r.width || my > r.height) { l.classList.remove("is-on"); return; }
         if (img.currentSrc !== src) { src = img.currentSrc || img.src; li.src = src; }
@@ -306,7 +307,7 @@
       var x0 = 0, y0 = 0, dx = 0, ativo = false, decidido = false, id = null;
       function foto() { return main.querySelector(":scope > img, :scope > .ph-img"); }
       main.addEventListener("pointerdown", function (e) {
-        if (e.button || e.target.closest("button")) return;
+        if (e.button || e.target.closest("button") || main.classList.contains("fx-modo-360")) return;
         x0 = e.clientX; y0 = e.clientY; dx = 0; ativo = true; decidido = false; id = e.pointerId;
       });
       main.addEventListener("pointermove", function (e) {
@@ -348,62 +349,125 @@
     });
   }
 
-  /* I. giro de 360° nas peças-destaque: arrastar, setas do teclado ou rolagem leve ao passar */
+  /* I. giro de 360° como opção da galeria do produto (FARLO-104).
+     A peça com giro ganha uma miniatura "360°" junto das fotos. Ao escolher, o giro ocupa o lugar da foto principal,
+     do mesmo tamanho; setas de foto, contador, lupa e "Ampliar foto" saem enquanto o giro está aberto.
+     Peça com uma foto só (ou espaço de imagem): a galeria ganha a miniatura da foto e a do 360°.
+     Gira arrastando ou pelas setas do teclado (role="slider"). Ao abrir, dá um quarto de volta para mostrar que gira;
+     com "reduzir movimento", nada gira sozinho. Peça sem giro: nada muda. */
   function giroPeca() {
     var box = $("[data-pdp]"), API = window.AeroAPI;
     if (!box || !window.FXGiro || !API || !API.loja || !API.loja.produto) return;
     var id = new URLSearchParams(location.search).get("id");
     if (!id) return;
+    var aberto = false, g = null, tw = null;
     API.loja.produto(id).then(function (p) {
       var quadros = (p && Array.isArray(p.giro) && p.giro.length) ? p.giro : null;
       if (!quadros && DESTAQUE_PROVISORIO.indexOf(id) < 0) return;
       aoDesenharPdp(function (b) { montar(b, quadros || []); });
     }, function () { /* sem produto: sem giro */ });
 
+    var ICONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      '<ellipse cx="12" cy="12" rx="9" ry="3.6"/><path d="M12 5.2v1.6M12 17.2v1.6"/><path d="m17.6 13.9 2.1 1.1-1 2.2"/></svg>';
+
     function montar(b, quadros) {
-      var gal = $(".pdp__gallery", b);
-      if (!gal || gal.querySelector(".fx-giro-pdp")) return;
-      var fig = document.createElement("figure");
-      fig.className = "fx-giro-pdp";
-      fig.innerHTML = '<div class="fx-giro-pdp__palco" tabindex="0" role="slider" aria-label="Girar a peça" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-valuetext="0 graus"></div>' +
-        '<figcaption class="fx-giro-pdp__leg">360° · arraste para girar ou use as setas</figcaption>';
-      gal.appendChild(fig);
-      var palco = fig.firstChild;
-      var g = window.FXGiro.criar(palco, { frames: quadros, rotulo: "Giro 360° da peça" });
-      var f = 0, x0 = 0, f0 = 0, puxando = false;
+      var gal = $(".pdp__gallery", b), main = gal && $(".pdp__main", gal);
+      /* esqueleto de "carregando" não tem foto: espera o desenho de verdade */
+      if (!main || gal.classList.contains("pdp__sk") || main.querySelector(".fx-360")) return;
+      if (tw) { tw.kill(); tw = null; }
+      if (g) { g.destruir(); g = null; }
+      gal.classList.add("fx-gal-360");
+
+      /* miniaturas: usa as da página; com uma foto só, cria a da foto */
+      var tb = $(".pdp__thumbs", gal), fotoBt = null;
+      if (!tb) {
+        tb = document.createElement("div");
+        tb.className = "pdp__thumbs fx-thumbs-360";
+        fotoBt = document.createElement("button");
+        fotoBt.type = "button"; fotoBt.className = "pdp__thumb";
+        fotoBt.setAttribute("data-fx-foto", ""); fotoBt.setAttribute("aria-label", "Foto da peça"); fotoBt.setAttribute("aria-pressed", "true");
+        var f0 = main.querySelector(":scope > img, :scope > .ph-img");
+        if (f0) {
+          var c = f0.cloneNode(true);
+          c.removeAttribute("fetchpriority"); c.setAttribute("aria-hidden", "true");
+          if (c.tagName === "IMG") { c.alt = ""; c.loading = "lazy"; }
+          fotoBt.appendChild(c);
+        }
+        tb.appendChild(fotoBt);
+        gal.classList.remove("pdp__gallery--uma");
+        gal.appendChild(tb);
+      }
+      var bt = document.createElement("button");
+      bt.type = "button"; bt.className = "pdp__thumb fx-thumb-360";
+      bt.setAttribute("data-fx-360", ""); bt.setAttribute("aria-pressed", "false");
+      bt.setAttribute("aria-label", "Ver a peça em 360°");
+      bt.innerHTML = ICONE + '<span aria-hidden="true">360°</span>';
+      tb.appendChild(bt);
+
+      /* camada do giro, por cima da foto principal */
+      var camada = document.createElement("div");
+      camada.className = "fx-360"; camada.hidden = true;
+      camada.innerHTML = '<div class="fx-360__palco" tabindex="0" role="slider" aria-label="Girar a peça" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0" aria-valuetext="0 graus"></div>' +
+        '<p class="fx-360__dica" aria-hidden="true">Arraste para girar</p>';
+      main.appendChild(camada);
+      var palco = camada.firstChild;
+      g = window.FXGiro.criar(palco, { frames: quadros, rotulo: "Giro 360° da peça" });
+      var f = 0, x0 = 0, fi = 0, puxando = false;
       function ir(v) {
         f = ((v % 1) + 1) % 1; g.ir(f);
         var a = g.angulo();
         palco.setAttribute("aria-valuenow", a); palco.setAttribute("aria-valuetext", a + " graus");
       }
+      function parar() { if (tw) { tw.kill(); tw = null; } }
       ir(0);
       palco.addEventListener("pointerdown", function (e) {
         if (e.button) return;
-        puxando = true; x0 = e.clientX; f0 = f;
+        parar(); puxando = true; x0 = e.clientX; fi = f;
         try { palco.setPointerCapture(e.pointerId); } catch (er) { /* sem captura */ }
         palco.classList.add("is-puxando");
       });
       palco.addEventListener("pointermove", function (e) {
         if (!puxando) return;
-        ir(f0 - (e.clientX - x0) / Math.max(240, palco.clientWidth * 1.2));
+        ir(fi - (e.clientX - x0) / Math.max(240, palco.clientWidth * 1.2));
       });
       function fim() { puxando = false; palco.classList.remove("is-puxando"); }
       palco.addEventListener("pointerup", fim);
       palco.addEventListener("pointercancel", fim);
       palco.addEventListener("keydown", function (e) {
         var passo = 1 / g.quadros;
-        if (e.key === "ArrowRight" || e.key === "ArrowUp") { ir(f + passo); e.preventDefault(); }
-        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { ir(f - passo); e.preventDefault(); }
-        else if (e.key === "Home") { ir(0); e.preventDefault(); }
-        else if (e.key === "End") { ir(0.5); e.preventDefault(); }
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") ir(f + passo);
+        else if (e.key === "ArrowLeft" || e.key === "ArrowDown") ir(f - passo);
+        else if (e.key === "Home") ir(0);
+        else if (e.key === "End") ir(0.5);
+        else return;
+        parar(); e.preventDefault();
       });
-      /* com movimento liberado, um giro leve enquanto a peça passa pela tela (para mostrar que gira) */
-      if (!calmo() && G && ST) {
-        ST.create({
-          trigger: palco, start: "top bottom", end: "bottom top", scrub: true,
-          onUpdate: function (s) { if (!puxando && document.activeElement !== palco) ir(s.progress * 0.5); }
-        });
+
+      function ligar(on, mostrar) {
+        aberto = on;
+        main.classList.toggle("fx-modo-360", on);
+        camada.hidden = !on;
+        bt.setAttribute("aria-pressed", on ? "true" : "false");
+        if (on) {
+          $$("[data-photo], [data-fx-foto]", tb).forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+          /* um quarto de volta ao abrir, para mostrar que gira (nunca com "reduzir movimento") */
+          if (mostrar && !calmo() && G) {
+            parar();
+            var o = { v: f };
+            tw = G.to(o, { v: f + 0.25, duration: 1.1, ease: "power2.inOut", onUpdate: function () { ir(o.v); }, onComplete: function () { tw = null; } });
+          }
+        } else {
+          parar();
+          if (fotoBt) fotoBt.setAttribute("aria-pressed", "true");
+        }
       }
+      gal.addEventListener("click", function (e) {
+        if (e.target.closest("[data-fx-360]")) { if (!aberto) ligar(true, true); return; }
+        /* foto escolhida (miniatura ou seta): a página troca a foto; aqui só fecha o giro */
+        if (aberto && e.target.closest("[data-photo], [data-photo-step], [data-fx-foto]")) ligar(false);
+      });
+      /* a página redesenhou o produto (estoque, carrinho): volta como estava, sem girar de novo */
+      if (aberto) ligar(true, false);
     }
   }
 

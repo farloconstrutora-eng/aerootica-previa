@@ -84,7 +84,7 @@
           <form class="form co-form" id="co-form" novalidate>
             <p class="form-req">Campos com <span class="ast">*</span> são obrigatórios.</p>
             <p class="form-alert" data-alert hidden tabindex="-1">Confira os campos marcados.</p>
-            <!-- Avisos do servidor: estoque (409), recusa do cartão (402), rede, sessão -->
+            <!-- Avisos do servidor: estoque (409), recusa do cartão (402), e-mail não confirmado (403), rede, sessão -->
             <div class="co-alert" data-co-alert role="alert" tabindex="-1" hidden></div>
 
             <!-- Passo 1: Conta (entrar ou criar conta sem sair do checkout; o carrinho fica) -->
@@ -197,6 +197,7 @@
             <!-- Passo 2: Entrega -->
             <fieldset class="co-step" data-step="2" data-fx="co-passo" hidden>
               <legend class="co-legend">Entrega</legend>
+              <p class="acc-ok" role="status" data-conta-criada hidden>Conta criada. Enviamos um link para confirmar seu e-mail.</p>
               <div class="pay-opts" data-end-escolha hidden>
                 <label class="pay-opt"><input type="radio" name="endereco" value="salvo" checked><span><strong>Usar o endereço da minha conta</strong><small data-end-salvo></small></span></label>
                 <label class="pay-opt"><input type="radio" name="endereco" value="outro"><span><strong>Entregar em outro endereço</strong></span></label>

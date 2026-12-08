@@ -44,7 +44,9 @@
       logout: function () { return http("POST", "/auth/logout"); },
       me: function () { return http("GET", "/auth/me"); },
       esqueci: function (email) { return http("POST", "/auth/senha/esqueci", { email: email }); },
-      redefinir: function (token, senha) { return http("POST", "/auth/senha/redefinir", { token: token, senha: senha }); }
+      redefinir: function (token, senha) { return http("POST", "/auth/senha/redefinir", { token: token, senha: senha }); },
+      confirmarEmail: function (token) { return http("POST", "/auth/email/confirmar", { token: token }); },
+      reenviarConfirmacao: function () { return http("POST", "/auth/email/reenviar"); }
     },
     conta: {
       get: function () { return http("GET", "/conta"); },
@@ -159,7 +161,7 @@
   }
 
   function semear() {
-    if (ler("versao", 0) === 3) return;
+    if (ler("versao", 0) === 4) return;
     var base = (window.AERO_PRODUTOS || []);
     /* PROVISÓRIO [EXEMPLO]: estoque inicial da demo (p03, p08 e p14 esgotados; alguns com 1 ou 2) */
     var est = window.AERO_ESTOQUE_INICIAL || { p01: 6, p02: 4, p03: 0, p04: 8, p05: 2, p06: 5, p07: 1, p08: 0, p09: 3, p10: 2,
@@ -170,9 +172,9 @@
     });
     var end = { cep: "74000000", rua: "Rua Exemplo", numero: "100", complemento: "", bairro: "Setor Exemplo", cidade: "Goiânia", uf: "GO" };
     var usuarios = [
-      { id: "u_admin", nome: "Admin (exemplo)", email: "admin@exemplo.com", senha: "demo1234", telefone: "62900000000", nascimento: null, cpf: null, papel: "admin", endereco: null, aceiteLgpdEm: diasAtras(30), criadoEm: diasAtras(30) },
-      { id: "u_1", nome: "Cliente Exemplo", email: "cliente@exemplo.com", senha: "demo1234", telefone: "62911111111", nascimento: "1990-05-14", cpf: "12345678909", papel: "cliente", endereco: end, aceitaNovidades: true, etiquetas: ["VIP"], observacoes: "Prefere receber à tarde. [EXEMPLO]", aceiteLgpdEm: diasAtras(20), criadoEm: diasAtras(20) },
-      { id: "u_2", nome: "Ana Exemplo", email: "ana@exemplo.com", senha: "demo1234", telefone: "62922222222", nascimento: null, cpf: null, papel: "cliente", endereco: { cep: "01000000", rua: "Av. Exemplo", numero: "50", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" }, aceiteLgpdEm: diasAtras(10), criadoEm: diasAtras(10) }
+      { id: "u_admin", nome: "Admin (exemplo)", email: "admin@exemplo.com", senha: "demo1234", telefone: "62900000000", nascimento: null, cpf: null, papel: "admin", emailConfirmado: true, endereco: null, aceiteLgpdEm: diasAtras(30), criadoEm: diasAtras(30) },
+      { id: "u_1", nome: "Cliente Exemplo", email: "cliente@exemplo.com", senha: "demo1234", telefone: "62911111111", nascimento: "1990-05-14", cpf: "12345678909", papel: "cliente", emailConfirmado: true, endereco: end, aceitaNovidades: true, etiquetas: ["VIP"], observacoes: "Prefere receber à tarde. [EXEMPLO]", aceiteLgpdEm: diasAtras(20), criadoEm: diasAtras(20) },
+      { id: "u_2", nome: "Ana Exemplo", email: "ana@exemplo.com", senha: "demo1234", telefone: "62922222222", nascimento: null, cpf: null, papel: "cliente", emailConfirmado: false, endereco: { cep: "01000000", rua: "Av. Exemplo", numero: "50", complemento: "ap 3", bairro: "Centro", cidade: "São Paulo", uf: "SP" }, aceiteLgpdEm: diasAtras(10), criadoEm: diasAtras(10) }
     ];
     /* prazo: dias corridos a partir de hoje (negativo = prazo já vencido); sem prazo, 2 dias úteis (local) ou 7 (correio) */
     function diaRel(n) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
@@ -211,7 +213,7 @@
       var n = notif(o); if (o.numero === "100108") n.lida = true; return n;   /* uma já lida, para ver as duas formas */
     });
     gravar("produtos", produtos); gravar("usuarios", usuarios); gravar("pedidos", pedidos);
-    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 3);
+    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 4);
   }
   function fmt(c) { return "R$ " + (c / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function notif(o) {
@@ -301,7 +303,7 @@
         var email = String(d.email).trim().toLowerCase();
         if (us.some(function (u) { return u.email === email; })) throw falha(422, "email_em_uso", "Este e-mail já tem conta.", { email: "Já existe uma conta com este e-mail." });
         var u = { id: idNovo("u_"), nome: String(d.nome).trim(), email: email, senha: d.senha, telefone: digitos(d.telefone), nascimento: d.nascimento || null,
-          cpf: d.cpf ? digitos(d.cpf) : null, papel: "cliente", endereco: null, aceitaNovidades: !!d.aceitaNovidades, observacoes: "", etiquetas: [], aceiteLgpdEm: agora(), criadoEm: agora() };
+          cpf: d.cpf ? digitos(d.cpf) : null, papel: "cliente", emailConfirmado: false, endereco: null, aceitaNovidades: !!d.aceitaNovidades, observacoes: "", etiquetas: [], aceiteLgpdEm: agora(), criadoEm: agora() };
         us.push(u); gravar("usuarios", us); gravar("sessao", u.id);
         return publico(u);
       }); },
@@ -318,6 +320,19 @@
         if (!token) throw falha(400, "token_invalido", "Este link expirou. Peça um novo.");
         if (!senha || senha.length < 8) throw falha(422, "validacao", "Use pelo menos 8 caracteres.", { senha: "Use pelo menos 8 caracteres." });
         return null;
+      }); },
+      /* Demo (contrato §3.1): o token "demo" confirma a conta logada; qualquer outro é link expirado ou já usado */
+      confirmarEmail: function (token) { return resposta(function () {
+        if (token !== "demo") throw falha(400, "token_invalido", "Este link expirou ou já foi usado.");
+        var u = sessao();
+        if (!u) return { emailConfirmado: true };
+        u.emailConfirmado = true; salvarLista("usuarios", ler("usuarios", []), u);
+        return publico(u);
+      }); },
+      reenviarConfirmacao: function () { return resposta(function () {
+        var u = exigeLogin(), ult = ler("reenvio", {});
+        if (ult[u.id] && Date.now() - ult[u.id] < 60000) throw falha(429, "muitas_tentativas", "Espere um minuto para pedir de novo.");
+        ult[u.id] = Date.now(); gravar("reenvio", ult); return null;
       }); }
     },
     conta: {
@@ -358,6 +373,9 @@
       criar: function (d) { return resposta(function () {
         var u = exigeLogin(); d = d || {};
         if (!d.itens || !d.itens.length) throw falha(422, "validacao", "O carrinho está vazio.");
+        /* contrato §3.1: a primeira compra passa sem confirmar o e-mail; a partir da segunda, não */
+        if (u.emailConfirmado === false && ler("pedidos", []).some(function (o) { return o.cliente.id === u.id && ORDEM.indexOf(o.status) >= 0; }))
+          throw falha(403, "email_nao_confirmado", "Confirme seu e-mail para continuar.");
         var e = d.entrega || {}, c = {};
         ["cep", "rua", "numero", "bairro", "cidade", "uf"].forEach(function (k) { if (!e[k]) c["entrega." + k] = "Campo obrigatório."; });
         if (Object.keys(c).length) throw falha(422, "validacao", "Confira o endereço.", c);
@@ -596,7 +614,7 @@
   api.centavos = fmt;
   api.demo = modoDemo ? {
     reset: function () {
-      ["versao", "produtos", "usuarios", "pedidos", "notificacoes", "sessao", "pix"].forEach(function (k) {
+      ["versao", "produtos", "usuarios", "pedidos", "notificacoes", "sessao", "pix", "reenvio"].forEach(function (k) {
         try { localStorage.removeItem(P + k); } catch (e) { /* sem armazenamento */ }
       });
       mem = {}; semear();

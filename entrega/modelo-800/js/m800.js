@@ -372,9 +372,10 @@
   }
 
   /* Caixa de aviso do formulário (estoque, recusa, rede, sessão) */
-  function aviso(html) {
+  function aviso(html, neutro) {
     var b = $("[data-co-alert]");
     if (!b) return;
+    b.classList.toggle("co-alert--info", !!neutro);
     if (!html) { b.hidden = true; b.innerHTML = ""; return; }
     b.innerHTML = html; b.hidden = false;
     b.focus();
@@ -552,8 +553,9 @@
     if (primeiro) primeiro.focus();
     return !!primeiro;
   }
-  function depoisDeEntrar(u) {
+  function depoisDeEntrar(u, criou) {
     co.usuario = u; pintarConta(); topo(); aviso("");
+    $("[data-conta-criada]").hidden = !criou;
     go(2);
   }
   function entrar(btn) {
@@ -579,7 +581,7 @@
     espera(btn, true, "Criando conta…");
     API.auth.cadastro({ nome: nome.value.trim(), email: em.value.trim(), senha: s1.value, telefone: A.digits(tel.value),
       nascimento: n.length === 3 ? n[2] + "-" + n[1] + "-" + n[0] : null, aceitaNovidades: $("#r-novidades").checked, aceiteLgpd: true
-    }).then(function (u) { espera(btn, false); s1.value = s2.value = ""; depoisDeEntrar(u); }, function (e) {
+    }).then(function (u) { espera(btn, false); s1.value = s2.value = ""; depoisDeEntrar(u, true); }, function (e) {
       espera(btn, false);
       if (e && e.codigo === "email_em_uso") { e.campos = { email: "Já existe uma conta com este e-mail. Tente entrar." }; }
       var c1 = e && e.campos && (e.campos.nome || e.campos.telefone || e.campos.nascimento);
@@ -785,6 +787,29 @@
       '<button class="btn btn--sm btn--light" type="button" data-recusa-pix>Pagar com Pix</button></div>');
   }
 
+  /* 403 email_nao_confirmado (contrato §3.1): a partir da segunda compra; carrinho e dados ficam na tela */
+  function avisoEmail(repetiu) {
+    var em = co.usuario && co.usuario.email;
+    aviso("<p><strong>Confirme seu e-mail para continuar.</strong></p><p>Enviamos o link para " + (em ? A.esc(em) : "o seu e-mail") + ".</p>" +
+      '<div class="co-alert__acts"><button class="btn btn--sm btn--ghost" type="button" data-email-reenviar>Reenviar e-mail</button>' +
+      '<button class="btn btn--sm btn--light" type="button" data-email-ja>Já confirmei</button></div>' +
+      '<p class="small" role="status" data-email-st>' + (repetiu ? "Ainda não chegou a confirmação. Abra o link do e-mail e tente de novo." : "") + "</p>", true);
+  }
+  function reenviarEmail(btn) {
+    if (btn.disabled) return;
+    var st = $("[data-email-st]");
+    st.textContent = ""; espera(btn, true, "Enviando…");
+    API.auth.reenviarConfirmacao().then(function () {
+      btn.textContent = "E-mail reenviado";
+      setTimeout(function () { if (btn.isConnected) espera(btn, false); }, 60000);
+    }, function (e) {
+      espera(btn, false);
+      if (e && e.status === 401) { sessaoAcabou(); return; }
+      st.textContent = e && e.codigo === "muitas_tentativas" ? "Espere um minuto para pedir de novo." : (e && e.mensagem) || "Sem conexão com o servidor. Confira a internet e tente de novo.";
+    });
+  }
+  var emailTentou = false;
+
   function criarPedido() {
     if (co.pedido && (co.retomada || co.chaveCarrinho === chave()) && co.pedido.status === "aguardando_pagamento") return Promise.resolve(co.pedido);
     var f = $("#co-form"), corpo = { itens: cart.map(function (i) { return { produtoId: i.id, quantidade: i.q }; }), entrega: enderecoAtual() };
@@ -824,6 +849,7 @@
       if (e.status === 401) { sessaoAcabou(); return; }
       if (e.status === 409 && e.codigo === "estoque_insuficiente") { avisoEstoque409(e); return; }
       if (e.status === 402) { avisoRecusa(e); return; }
+      if (e.status === 403 && e.codigo === "email_nao_confirmado") { avisoEmail(emailTentou); emailTentou = false; return; }
       if (e.status === 409 && e.codigo === "transicao_invalida" && co.pedido) { conferirPedido(); return; }
       if (e.status === 422) {
         var marcou = errosCampos(e.campos, { cpf: "c-cpf", "entrega.cep": "c-cep", "entrega.rua": "c-rua", "entrega.numero": "c-num", "entrega.bairro": "c-bairro", "entrega.cidade": "c-cidade", "entrega.uf": "c-uf" });
@@ -975,6 +1001,8 @@
       }
       if (t.closest("[data-frete-retry]")) { co.freteCep = ""; calcularFrete(enderecoAtual().cep); return; }
       if (t.closest("[data-ajustar]")) { ajustarCarrinho(); return; }
+      if (t.closest("[data-email-reenviar]")) { reenviarEmail(t.closest("[data-email-reenviar]")); return; }
+      if (t.closest("[data-email-ja]")) { emailTentou = true; pagar(); return; }
       if (t.closest("[data-recusa-cartao]")) { aviso(""); var n = $("#cc-n"); n.focus(); n.select(); return; }
       if (t.closest("[data-recusa-pix]")) { aviso(""); f.pagamento.value = "pix"; prepararPagamento(); indicador(3); $('[name="pagamento"][value="pix"]', f).focus(); return; }
     });

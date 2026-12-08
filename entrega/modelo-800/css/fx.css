@@ -81,7 +81,7 @@ html.lenis-smooth { scroll-behavior: auto !important; }
 /* ---------- aviso (toast) saindo ---------- */
 .fx-fantasma-fixo { pointer-events: none; }
 
-/* ---------- página do produto: lupa, arrastar e giro ---------- */
+/* ---------- página do produto: lupa, arrastar e 360° ---------- */
 .pdp__main { position: relative; }
 .fx-lupa {
   position: absolute; top: 0; left: 0; width: 170px; height: 170px; border-radius: 50%; overflow: hidden; z-index: 1;
@@ -96,14 +96,32 @@ html.lenis-smooth { scroll-behavior: auto !important; }
 .fx-arrastando { cursor: grabbing; }
 .fx-arrastando .fx-lupa { opacity: 0; }
 
-.fx-giro-pdp { margin: 0; display: grid; gap: .5rem; grid-column: 1 / -1; }
-.fx-giro-pdp__palco {
-  position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius, 4px); background: var(--paper, #f5f5f4);
-  overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+/* 360° como opção da galeria (FARLO-104): miniatura "360°" e o giro no lugar da foto principal, do mesmo tamanho */
+.fx-thumb-360 {
+  display: grid; place-items: center; align-content: center; gap: .3rem; height: 105px;
+  color: var(--ink, #111); font: 600 .72rem/1 var(--sans, sans-serif); letter-spacing: .06em; cursor: pointer;
 }
-.fx-giro-pdp__palco.is-puxando { cursor: grabbing; }
-.fx-giro-pdp__palco:focus-visible { outline: 2px solid var(--ink, #111); outline-offset: 3px; }
-.fx-giro-pdp__leg { font-size: .8rem; color: var(--mute, #6b6b6b); text-align: center; }
+.fx-thumb-360 svg { width: 28px; height: 28px; }
+.fx-thumb-360:focus-visible, .fx-thumbs-360 .pdp__thumb:focus-visible { outline: 2px solid var(--ink, #111); outline-offset: 2px; }
+.fx-thumbs-360 .pdp__thumb > .ph-img { width: 84px; height: 105px; aspect-ratio: auto; border-radius: 0; }
+.fx-360 { position: absolute; inset: 0; z-index: 3; background: var(--paper, #f5f5f4); }
+.fx-360[hidden] { display: none; }
+.fx-360__palco { position: absolute; inset: 0; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.fx-360__palco.is-puxando { cursor: grabbing; }
+.fx-360__palco:focus-visible { outline: 2px solid var(--ink, #111); outline-offset: -4px; }
+.fx-360__dica {
+  position: absolute; left: 50%; bottom: .75rem; transform: translateX(-50%); margin: 0; z-index: 2; pointer-events: none;
+  padding: .2rem .6rem; border-radius: 99px; background: rgba(17,17,18,.72); color: #fff; font-size: .75rem; white-space: nowrap;
+}
+.fx-modo-360 > .pdp__arrow, .fx-modo-360 > .pdp__count, .fx-modo-360 > .pdp__zoom, .fx-modo-360 > .fx-lupa { visibility: hidden; }
+/* celular: miniaturas menores, para o preço chegar logo depois da foto */
+@media (max-width: 899px) {
+  .fx-gal-360 .pdp__thumbs { gap: .5rem; }
+  .fx-gal-360 .pdp__thumb { width: 60px; }
+  .fx-gal-360 .pdp__thumb img, .fx-thumbs-360 .pdp__thumb > .ph-img { width: 60px; height: 75px; }
+  .fx-thumb-360 { height: 75px; }
+  .fx-thumb-360 svg { width: 22px; height: 22px; }
+}
 
 /* ---------- checkout: selo de pagamento aprovado ---------- */
 .fx-selo { display: block; width: 56px; height: 56px; margin: 0 0 1rem; }

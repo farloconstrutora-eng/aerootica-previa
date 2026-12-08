@@ -35,6 +35,27 @@
   function aqui() { return (location.pathname.split("/").pop() || "index.html") + location.search + location.hash; }
   function irParaLogin() { location.replace("entrar.html?volta=" + encodeURIComponent(aqui())); }
 
+  /* ---------- confirmação de e-mail (contrato §3.1) ---------- */
+  /* Recém-cadastrado: a tela seguinte mostra "Conta criada. Enviamos um link…" uma vez */
+  var CRIADA = "aero-conta-criada";
+  function marcarCriada() { try { sessionStorage.setItem(CRIADA, "1"); } catch (e) { /* sem armazenamento: a linha não aparece */ } }
+  function lerCriada() { try { var v = sessionStorage.getItem(CRIADA); sessionStorage.removeItem(CRIADA); return !!v; } catch (e) { return false; } }
+  /* "Reenviar e-mail": vira "E-mail reenviado" e fica desativado por 60 s; st = linha de status para o 429 e a rede */
+  function reenviar(btn, st) {
+    if (btn.disabled) return;
+    var txt = btn.textContent;
+    if (st) st.textContent = "";
+    btn.disabled = true; btn.textContent = "Enviando…";
+    API.auth.reenviarConfirmacao().then(function () {
+      btn.textContent = "E-mail reenviado";
+      setTimeout(function () { btn.disabled = false; btn.textContent = txt; }, 60000);
+    }, function (e) {
+      btn.disabled = false; btn.textContent = txt;
+      if (e && e.status === 401) { irParaLogin(); return; }
+      if (st) st.textContent = e && e.codigo === "muitas_tentativas" ? "Espere um minuto para pedir de novo." : msg(e);
+    });
+  }
+
   /* ---------- formulário ---------- */
   function espera(btn, on, txt) {
     if (!btn) return;
@@ -184,6 +205,7 @@
       API.auth.cadastro({ nome: nome.value.trim(), email: em.value.trim(), senha: s1.value, telefone: A.digits(tel.value),
         nascimento: nasc.value.trim() ? dataISO(nasc.value) : null, aceitaNovidades: $("#r-novidades").checked, aceiteLgpd: true
       }).then(function () {
+        marcarCriada();
         location.replace(volta);
       }, function (err) {
         espera(btn, false);
@@ -253,6 +275,36 @@
     });
   }
 
+  /* ================= confirmar-email.html?token= (contrato §3.1) ================= */
+  function paginaConfirmar() {
+    var pg = $("[data-confirmar-pg]");
+    if (!pg) return;
+    var t = $("[data-confirmar-t]"), token = param("token");
+    function estado(q, titulo) {
+      $$("[data-estado]", pg).forEach(function (s) { s.hidden = s.getAttribute("data-estado") !== q; });
+      t.textContent = titulo; t.focus();
+    }
+    function invalido() {
+      estado("invalido", "Este link expirou ou já foi usado");
+      /* logado: pede outro link aqui mesmo; sem sessão: entra primeiro */
+      API.auth.me().then(function (u) {
+        if (u && u.emailConfirmado !== false) { estado("ok", "E-mail confirmado"); return; }
+        $("[data-invalido-txt]").textContent = "Peça um link novo. Ele chega em " + (u && u.email ? u.email : "seu e-mail") + ".";
+        $("[data-reenviar]", pg).hidden = false;
+      }, function () {
+        $("[data-invalido-txt]").textContent = "Entre na sua conta para pedir um link novo.";
+        $("[data-entrar]", pg).hidden = false;
+      });
+    }
+    $("[data-reenviar]", pg).addEventListener("click", function () { reenviar(this, $("[data-reenviar-st]", pg)); });
+    if (!token) { invalido(); return; }
+    API.auth.confirmarEmail(token).then(function () { estado("ok", "E-mail confirmado"); }, function (e) {
+      if (e && e.codigo === "token_invalido") { invalido(); return; }
+      estado("invalido", "Não deu para confirmar agora");
+      $("[data-invalido-txt]").textContent = msg(e) + " Abra o link do e-mail de novo.";
+    });
+  }
+
   /* ================= conta.html ================= */
   function paginaConta() {
     var pg = $("[data-conta-pg]");
@@ -261,9 +313,25 @@
     var usuario = null, pagina = 0, mostrados = 0;
     limparAoDigitar(fd); limparAoDigitar(fa);
 
+    var aviso = $("[data-email-aviso]"), criada = lerCriada();
+    function pintarEmail(u) {
+      var pendente = u.emailConfirmado === false;
+      aviso.hidden = !pendente;
+      if (pendente) $("[data-email-para]", aviso).textContent = u.email;
+      $("[data-conta-criada]").hidden = !criada;
+    }
+    $("[data-reenviar]", aviso).addEventListener("click", function () { reenviar(this, $("[data-reenviar-st]", aviso)); });
+    /* Conta admin (papel "admin"): data de nascimento opcional (pedido do Pedro, 08/12) */
+    function nascOpcional(u) { return !!u && u.papel === "admin"; }
+    function pintarNasc(u) {
+      var opc = nascOpcional(u), i = fd.nascimento;
+      $("[data-nasc-ast]").hidden = opc; $("[data-nasc-opc]").hidden = !opc;
+      i.required = !opc;
+      if (opc) i.removeAttribute("aria-required"); else i.setAttribute("aria-required", "true");
+    }
     function ola(u) { $("[data-ola]").textContent = "Olá, " + String(u.nome || "").trim().split(/\s+/)[0] + "."; }
     function preencher(u) {
-      usuario = u; ola(u);
+      usuario = u; ola(u); pintarEmail(u); pintarNasc(u);
       fd.nome.value = u.nome || ""; fd.email.value = u.email || "";
       fd.telefone.value = A.maskPhone(u.telefone || ""); fd.nascimento.value = dataBR(u.nascimento); fd.cpf.value = A.maskCpf(u.cpf || "");
       var e = u.endereco;
@@ -302,7 +370,8 @@
       alerta(fd, ""); okMsg(fd, "");
       var ok = marca(fd.nome, fd.nome.value.trim().length < 2);
       ok = marca(fd.telefone, !A.validPhone(fd.telefone.value)) && ok;
-      ok = marca(fd.nascimento, !A.validDate(fd.nascimento.value.trim())) && ok;
+      var nv = fd.nascimento.value.trim();
+      ok = marca(fd.nascimento, nascOpcional(usuario) ? nv !== "" && !A.validDate(nv) : !A.validDate(nv)) && ok;
       ok = marca(fd.cpf, fd.cpf.value.trim() !== "" && !A.validCpf(fd.cpf.value)) && ok;
       if (!ok) { alerta(fd, "Confira os campos marcados."); focaInvalido(fd); return; }
       espera(btn, true, "Salvando…");
@@ -553,6 +622,7 @@
     paginaEntrar();
     paginaEsqueci();
     paginaRedefinir();
+    paginaConfirmar();
     paginaConta();
     paginaPedido();
   });

@@ -1928,3 +1928,27 @@ mark { background: #fde68a; color: var(--ink); border-radius: 2px; padding: 0 1p
   .steps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .steps li[hidden] { display: none; }
 }
+
+/* ===== FARLO-103 (08/12): confirmação de e-mail e respiro no topo do celular ===== */
+/* topo do celular: conta, Painel e carrinho não colam (antes gap 0 abaixo de 480) */
+@media (max-width: 479px) {
+  .header-actions { gap: .3rem; }
+}
+/* Minha conta: aviso discreto enquanto o e-mail não foi confirmado (sem vermelho) */
+.acc-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-5); margin-bottom: var(--sp-6);
+  padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line); border-left: 2px solid var(--ink-2); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink); font-size: .92rem; }
+.acc-aviso[hidden] { display: none; }
+.acc-aviso > p:first-child { flex: 1 1 22rem; margin: 0; max-width: var(--measure); }
+.acc-aviso strong { font-weight: 600; overflow-wrap: anywhere; }
+.acc-aviso .btn { flex: none; }
+.acc-aviso__st { flex-basis: 100%; margin: 0; color: var(--ink-2); }
+.acc-aviso__st:empty { display: none; }
+.acc-criada { margin-bottom: var(--sp-4); }
+/* checkout: o 403 de e-mail não é erro, é um passo a fazer */
+.co-alert--info { border-color: var(--line-2); border-left-color: var(--ink); }
+.co-alert--info strong { color: var(--ink); }
+.co-alert--info [data-email-st]:empty { display: none; }
+.co-alert--info [data-email-st] { color: var(--ink-2); margin: 0; }
+/* confirmar-email.html */
+.acc-state .acc-actions { margin-top: var(--sp-2); }

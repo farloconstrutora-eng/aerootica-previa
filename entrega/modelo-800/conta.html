@@ -69,6 +69,13 @@
         <p data-erro-txt></p>
         <button class="btn btn--sm" type="button" data-recarregar>Tentar de novo</button>
       </div>
+      <p class="acc-ok acc-criada" role="status" data-conta-criada hidden>Conta criada. Enviamos um link para confirmar seu e-mail.</p>
+      <!-- Contrato §3.1: aviso discreto enquanto emailConfirmado for false (exigido a partir da segunda compra) -->
+      <div class="acc-aviso" data-email-aviso hidden>
+        <p>Confirme seu e-mail. Enviamos um link para <strong data-email-para></strong>. Ele vai ser pedido a partir da sua próxima compra.</p>
+        <button class="btn btn--sm btn--light" type="button" data-reenviar>Reenviar e-mail</button>
+        <p class="acc-aviso__st" role="status" data-reenviar-st></p>
+      </div>
 
       <div class="acc-grid" data-on hidden>
         <nav class="acc-nav" aria-label="Seções da conta">
@@ -103,7 +110,7 @@
                   <span class="err" id="d-tel-e">Informe o seu telefone com DDD, por exemplo (62) 90000-0000.</span>
                 </div>
                 <div class="field">
-                  <label for="d-nasc">Data de nascimento <span class="ast" aria-hidden="true">*</span></label>
+                  <label for="d-nasc">Data de nascimento <span class="ast" aria-hidden="true" data-nasc-ast>*</span><span class="opc" data-nasc-opc hidden>(opcional)</span></label>
                   <input id="d-nasc" name="nascimento" required aria-required="true" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="d-nasc-e">
                   <span class="err" id="d-nasc-e">Informe uma data válida, como 25/03/1990.</span>
                 </div>
