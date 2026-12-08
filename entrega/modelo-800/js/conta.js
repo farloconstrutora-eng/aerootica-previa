@@ -99,7 +99,7 @@
     function aba(q, foco) {
       $$(".co-tab[data-tab]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-tab") === q ? "true" : "false"); });
       fe.hidden = q !== "entrar"; fc.hidden = q !== "criar";
-      lead.textContent = origem === "checkout" ? "Seu carrinho continua guardado. Entre ou crie a conta para finalizar a compra."
+      lead.textContent = origem === "checkout" ? "Entre ou crie a conta para finalizar a compra."
         : origem === "painel" ? "Entre com a conta da loja para abrir o painel."
         : q === "criar" ? "Com a conta, você acompanha seus pedidos e não digita o endereço de novo." : "Acompanhe seus pedidos e compre mais rápido.";
       if (history.replaceState) history.replaceState(null, "", location.pathname + location.search + (q === "criar" ? "#criar" : ""));
@@ -122,7 +122,7 @@
       var nome = $("#r-nome"), tel = $("#r-tel"), nasc = $("#r-nasc");
       var ok = marca(nome, nome.value.trim().length < 2);
       ok = marca(tel, !A.validPhone(tel.value)) && ok;
-      ok = marca(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
+      ok = marca(nasc, !A.validDate(nasc.value.trim())) && ok;
       return ok;
     }
     fc.addEventListener("click", function (e) { if (e.target.closest("[data-cad-prev]")) cadPasso(1, true); });
@@ -302,7 +302,7 @@
       alerta(fd, ""); okMsg(fd, "");
       var ok = marca(fd.nome, fd.nome.value.trim().length < 2);
       ok = marca(fd.telefone, !A.validPhone(fd.telefone.value)) && ok;
-      ok = marca(fd.nascimento, fd.nascimento.value.trim() !== "" && !A.validDate(fd.nascimento.value.trim())) && ok;
+      ok = marca(fd.nascimento, !A.validDate(fd.nascimento.value.trim())) && ok;
       ok = marca(fd.cpf, fd.cpf.value.trim() !== "" && !A.validCpf(fd.cpf.value)) && ok;
       if (!ok) { alerta(fd, "Confira os campos marcados."); focaInvalido(fd); return; }
       espera(btn, true, "Salvando…");

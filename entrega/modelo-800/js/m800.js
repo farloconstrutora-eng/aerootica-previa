@@ -503,7 +503,7 @@
     var nome = $("#r-nome"), tel = $("#r-tel"), nasc = $("#r-nasc");
     var ok = A.mark(nome, nome.value.trim().length < 2);
     ok = A.mark(tel, !A.validPhone(tel.value)) && ok;
-    ok = A.mark(nasc, nasc.value.trim() !== "" && !A.validDate(nasc.value.trim())) && ok;
+    ok = A.mark(nasc, !A.validDate(nasc.value.trim())) && ok;
     return ok;
   }
   function validarCad2() {

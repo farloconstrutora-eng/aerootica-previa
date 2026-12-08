@@ -114,9 +114,9 @@
                 <span class="err" id="r-tel-e">Informe o seu telefone com DDD, por exemplo (62) 90000-0000.</span>
               </div>
               <div class="field">
-                <label for="r-nasc">Data de nascimento <span class="opc">(opcional)</span></label>
-                <input id="r-nasc" name="nascimento" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="r-nasc-h r-nasc-e">
-                <span class="help" id="r-nasc-h">Se quiser informar, fica guardada na sua conta.</span>
+                <label for="r-nasc">Data de nascimento <span class="ast" aria-hidden="true">*</span></label>
+                <input id="r-nasc" name="nascimento" required aria-required="true" inputmode="numeric" autocomplete="bday" data-mask="date" placeholder="dd/mm/aaaa" aria-describedby="r-nasc-h r-nasc-e">
+                <span class="help" id="r-nasc-h">Fica guardada na sua conta.</span>
                 <span class="err" id="r-nasc-e">Informe uma data válida, como 25/03/1990.</span>
               </div>
             </div>
@@ -143,7 +143,7 @@
             </div>
             <!-- REVISAR COM ADVOGADO: textos das caixas de aceite (Nami, textos-entrega 1.1) -->
             <div class="check-wrap">
-              <label class="check"><input type="checkbox" id="r-lgpd" required aria-required="true" name="aceiteLgpd" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e, se eu informar, minha data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>. <span class="ast" aria-hidden="true">*</span></span></label>
+              <label class="check"><input type="checkbox" id="r-lgpd" required aria-required="true" name="aceiteLgpd" aria-describedby="r-lgpd-e"><span>Concordo que a Aero Ótica use meu nome, e-mail, telefone e data de nascimento para criar a minha conta e atender os meus pedidos. Li o <a href="privacidade.html" target="_blank">Aviso de Privacidade</a>. <span class="ast" aria-hidden="true">*</span></span></label>
               <span class="err" id="r-lgpd-e">Marque a caixa para criar a conta.</span>
             </div>
             <label class="check"><input type="checkbox" id="r-novidades" name="aceitaNovidades"><span>Quero receber novidades da Aero Ótica no WhatsApp. Posso pedir para parar quando quiser. <span class="opc">(opcional)</span></span></label>

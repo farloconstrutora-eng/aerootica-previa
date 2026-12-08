@@ -251,6 +251,7 @@
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email || "")) c.email = "E-mail inválido.";
     if (!d.senha || String(d.senha).length < 8) c.senha = "Use pelo menos 8 caracteres.";
     var t = digitos(d.telefone); if (t.length < 10 || t.length > 11) c.telefone = "Telefone com DDD.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.nascimento || "")) c.nascimento = "Informe sua data de nascimento.";
     if (!d.aceiteLgpd) c.aceiteLgpd = "É preciso aceitar a política de privacidade.";
     if (Object.keys(c).length) throw falha(422, "validacao", "Confira os campos marcados.", c);
   }
