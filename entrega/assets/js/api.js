@@ -161,7 +161,7 @@
   }
 
   function semear() {
-    if (ler("versao", 0) === 4) return;
+    if (ler("versao", 0) === 5) return;
     var base = (window.AERO_PRODUTOS || []);
     /* PROVISÓRIO [EXEMPLO]: estoque inicial da demo (p03, p08 e p14 esgotados; alguns com 1 ou 2) */
     var est = window.AERO_ESTOQUE_INICIAL || { p01: 6, p02: 4, p03: 0, p04: 8, p05: 2, p06: 5, p07: 1, p08: 0, p09: 3, p10: 2,
@@ -207,19 +207,41 @@
       ped(100106, usuarios[2], 1, "pagamento_recusado", [it("p17", 1)], "correio"),
       ped(100105, usuarios[1], 2, "expirado", [it("p20", 1)], "local"),
       ped(100104, usuarios[1], 5, "enviado", [it("p11", 1)], "local", null, -3),
-      ped(100103, usuarios[2], 9, "enviado", [it("p02", 2)], "correio", "AA123456789BR", -2)
+      ped(100103, usuarios[2], 9, "enviado", [it("p02", 2)], "correio", "AA123456789BR", -2),
+      jaPago(ped(100102, usuarios[1], 6, "cancelado", [it("p10", 1)], "local"), "estornado"),
+      jaPago(ped(100101, usuarios[2], 7, "cancelado", [it("p18", 1)], "correio"), "estorno_falhou")
     ] : [];
+    /* PROVISÓRIO [EXEMPLO] (FARLO-108): um pedido cancelado já estornado e outro com estorno que falhou, para ver as etiquetas */
+    function jaPago(o, est) {
+      o.pagamento.pagoEm = diasAtras(+o.numero === 100102 ? 6 : 7);
+      o.pagamento.status = est;
+      if (est === "estornado") o.pagamento.estornadoEm = diasAtras(5);
+      o.historico.splice(1, 0, { status: "pago", em: o.pagamento.pagoEm });
+      return o;
+    }
     var notificacoes = pedidos.filter(function (o) { return o.status === "pago"; }).map(function (o) {
       var n = notif(o); if (o.numero === "100108") n.lida = true; return n;   /* uma já lida, para ver as duas formas */
     });
+    pedidos.forEach(function (o) {
+      if (o.pagamento.status === "estornado") { var n = notifEstorno(o, "pedido_estornado"); n.lida = true; n.criadaEm = o.pagamento.estornadoEm; notificacoes.push(n); }
+      if (o.pagamento.status === "estorno_falhou") notificacoes.unshift(notifEstorno(o, "estorno_falhou"));
+    });
     gravar("produtos", produtos); gravar("usuarios", usuarios); gravar("pedidos", pedidos);
-    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 4);
+    gravar("notificacoes", notificacoes); gravar("sessao", null); gravar("versao", 5);
   }
   function fmt(c) { return "R$ " + (c / 100).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function notif(o) {
     return { id: idNovo("n_"), tipo: "pedido_pago", titulo: "Pedido nº " + o.numero + " pago",
       texto: o.cliente.nome + " · " + fmt(o.total) + (o.frete === null ? " + frete" : "") + " · " + (o.pagamento.metodo === "pix" ? "Pix" : "Cartão"),
       pedidoId: o.id, criadaEm: agora(), lida: false };
+  }
+  function metodoTxt(o) { return o.pagamento.metodo === "pix" ? "Pix" : "Cartão"; }
+  /* contrato §7: estorno confirmado (pedido_estornado) ou recusado pelo Asaas (estorno_falhou) */
+  function notifEstorno(o, tipo) {
+    var quem = o.cliente.nome + " · " + fmt(o.total) + " · " + metodoTxt(o);
+    return tipo === "pedido_estornado"
+      ? { id: idNovo("n_"), tipo: tipo, titulo: "Pedido nº " + o.numero + " estornado", texto: quem, pedidoId: o.id, criadaEm: agora(), lida: false }
+      : { id: idNovo("n_"), tipo: tipo, titulo: "Estorno do pedido nº " + o.numero + " não foi feito", texto: quem + ". Faça o estorno pelo app do Asaas.", pedidoId: o.id, criadaEm: agora(), lida: false };
   }
   function publico(u) { if (!u) return u; var c = copia(u); delete c.senha; return c; }
   function sessao() {
@@ -274,9 +296,34 @@
   }
   function pixPendentes() {
     /* Confirma Pix fictícios cujo prazo de 8 s passou (vale mesmo se a página recarregou). */
-    var pend = ler("pix", {}), mudou = false;
-    for (var id in pend) if (Date.now() >= pend[id]) { confirmarPagamento(id); delete pend[id]; mudou = true; }
+    var pend = ler("pix", {}), mudou = false, id;
+    for (id in pend) if (Date.now() >= pend[id]) { confirmarPagamento(id); delete pend[id]; mudou = true; }
     if (mudou) gravar("pix", pend);
+    /* Cartão: o resultado escolhido na asaas-demo.html chega uns segundos depois, como o webhook do Asaas (contrato §6) */
+    var cc = ler("cartao", {}); mudou = false;
+    for (id in cc) if (Date.now() >= cc[id].em) {
+      if (cc[id].r === "aprovado") confirmarPagamento(id);
+      else recusarCartao(id);
+      delete cc[id]; mudou = true;
+    }
+    if (mudou) gravar("cartao", cc);
+    /* Estorno: confirma uns 5 s depois do cancelamento (webhook PAYMENT_REFUNDED, contrato §7) */
+    var es = ler("estornos", {}); mudou = false;
+    for (id in es) if (Date.now() >= es[id]) { concluirEstorno(id); delete es[id]; mudou = true; }
+    if (mudou) gravar("estornos", es);
+  }
+  /* Cartão recusado na página do Asaas: o pedido continua aguardando pagamento, para dar para tentar de novo no mesmo pedido */
+  function recusarCartao(id) {
+    var lista = ler("pedidos", []), o = lista.filter(function (x) { return x.id === id; })[0];
+    if (!o || o.status !== "aguardando_pagamento") return;
+    o.pagamento.status = "recusado"; salvarLista("pedidos", lista, o);
+  }
+  function concluirEstorno(id) {
+    var lista = ler("pedidos", []), o = lista.filter(function (x) { return x.id === id; })[0];
+    if (!o || o.pagamento.status !== "estorno_pendente") return;
+    o.pagamento.status = "estornado"; o.pagamento.estornadoEm = agora();
+    salvarLista("pedidos", lista, o);
+    var ns = ler("notificacoes", []); ns.unshift(notifEstorno(o, "pedido_estornado")); gravar("notificacoes", ns);
   }
 
   function linhasClientes() {
@@ -409,23 +456,19 @@
         if (!o) throw falha(404, "nao_encontrado", "Pedido não encontrado.");
         if (o.status !== "aguardando_pagamento") throw falha(409, "transicao_invalida", "Este pedido não está aguardando pagamento.");
         if (d.metodo === "pix") {
-          o.pagamento.metodo = "pix"; o.pagamento.parcelas = 1; salvarLista("pedidos", lista, o);
+          o.pagamento.metodo = "pix"; o.pagamento.parcelas = 1; o.pagamento.status = "pendente"; salvarLista("pedidos", lista, o);
           var pend = ler("pix", {}); pend[o.id] = Date.now() + 8000; gravar("pix", pend);
+          var cob0 = ler("cartao", {}); if (cob0[o.id]) { delete cob0[o.id]; gravar("cartao", cob0); }
           return { pedido: o, pix: { qrCodeImagem: null, copiaECola: "00020126DEMO-AERO-OTICA-PIX-FICTICIO-" + o.numero + "5204000053039865802BR6304DEMO",
             expiraEm: new Date(Date.now() + 30 * 60000).toISOString() } };
         }
         if (d.metodo === "cartao") {
-          var cc = d.cartao || {}, n = digitos(cc.numero);
-          if (n.length < 13 || !cc.nome || !/^\d{2}\/\d{2}$/.test(cc.validade || "") || !/^\d{3,4}$/.test(cc.cvv || ""))
-            throw falha(422, "validacao", "Confira os dados do cartão.");
-          o.pagamento.metodo = "cartao"; o.pagamento.parcelas = Math.min(6, Math.max(1, +d.parcelas || 1));
-          if (/0002$/.test(n)) {
-            o.status = "pagamento_recusado"; o.pagamento.status = "recusado"; o.historico.push({ status: "pagamento_recusado", em: agora() });
-            salvarLista("pedidos", lista, o); devolveEstoque(o);
-            throw falha(402, "pagamento_recusado", "O cartão foi recusado. Confira os dados ou use outro cartão ou o Pix.");
-          }
-          salvarLista("pedidos", lista, o); confirmarPagamento(o.id);
-          return { pedido: acha("pedidos", o.id) };
+          /* contrato §6 (v1.5): o cartão é digitado na página do Asaas; aqui só nasce a cobrança e o link.
+             No demo o link é a asaas-demo.html, que simula aprovar, recusar ou voltar sem pagar. */
+          o.pagamento.metodo = "cartao"; o.pagamento.parcelas = Math.min(6, Math.max(1, +d.parcelas || 1)); o.pagamento.status = "pendente";
+          salvarLista("pedidos", lista, o);
+          var cob = ler("cartao", {}); delete cob[o.id]; gravar("cartao", cob);
+          return { pedido: o, redirecionarPara: "asaas-demo.html?pedido=" + encodeURIComponent(o.id) };
         }
         throw falha(422, "validacao", "Escolha Pix ou cartão.");
       }); },
@@ -447,7 +490,7 @@
           return !b || sem(o.cliente.nome).indexOf(b) >= 0 || o.cliente.telefone.indexOf(digitos(f.busca) || "§") >= 0 || o.numero.indexOf(b) >= 0;
         }), f);
       }); },
-      pedido: function (id) { return resposta(function () { exigeAdmin(); return acha("pedidos", id, "Pedido não encontrado."); }); },
+      pedido: function (id) { return resposta(function () { exigeAdmin(); pixPendentes(); return acha("pedidos", id, "Pedido não encontrado."); }); },
       atualizarPedido: function (id, d) { return resposta(function () {
         exigeAdmin(); d = d || {};
         var lista = ler("pedidos", []);
@@ -462,7 +505,14 @@
           var de = ORDEM.indexOf(o.status), para = ORDEM.indexOf(d.status);
           var ok = (para >= 0 && de >= 0 && para === de + 1) || (d.status === "cancelado" && o.status !== "enviado" && o.status !== "cancelado");
           if (!ok) throw falha(409, "transicao_invalida", "Não dá para mudar de \"" + o.status + "\" para \"" + d.status + "\".");
-          if (d.status === "cancelado") devolveEstoque(o);
+          if (d.status === "cancelado") {
+            devolveEstoque(o);
+            /* contrato §7 (v1.5): pedido pago → estorno automático no Asaas; confirma uns 5 s depois */
+            if (o.pagamento.status === "confirmado") {
+              o.pagamento.status = "estorno_pendente";
+              var es = ler("estornos", {}); es[o.id] = Date.now() + 5000; gravar("estornos", es);
+            }
+          }
           o.status = d.status; o.historico.push({ status: d.status, em: agora() });
         }
         return salvarLista("pedidos", lista, o);
@@ -614,12 +664,21 @@
   api.centavos = fmt;
   api.demo = modoDemo ? {
     reset: function () {
-      ["versao", "produtos", "usuarios", "pedidos", "notificacoes", "sessao", "pix", "reenvio"].forEach(function (k) {
+      ["versao", "produtos", "usuarios", "pedidos", "notificacoes", "sessao", "pix", "reenvio", "cartao", "estornos"].forEach(function (k) {
         try { localStorage.removeItem(P + k); } catch (e) { /* sem armazenamento */ }
       });
       mem = {}; semear();
     },
-    confirmarPix: function (id) { var pend = ler("pix", {}); delete pend[id]; gravar("pix", pend); confirmarPagamento(id); }
+    confirmarPix: function (id) { var pend = ler("pix", {}); delete pend[id]; gravar("pix", pend); confirmarPagamento(id); },
+    /* asaas-demo.html: grava o que a pessoa escolheu na página de pagamento simulada.
+       "aprovado" e "recusado" chegam uns 3 s depois (como o webhook); "voltar" não grava nada (o pedido segue aguardando). */
+    resultadoCartao: function (id, r) { return resposta(function () {
+      var u = exigeLogin(), o = acha("pedidos", id, "Pedido não encontrado.");
+      if (o.cliente.id !== u.id) throw falha(404, "nao_encontrado", "Pedido não encontrado.");
+      var cc = ler("cartao", {});
+      if (r === "aprovado" || r === "recusado") cc[id] = { r: r, em: Date.now() + 3000 }; else delete cc[id];
+      gravar("cartao", cc); return null;
+    }); }
   } : null;
   window.AeroAPI = api;
 })();

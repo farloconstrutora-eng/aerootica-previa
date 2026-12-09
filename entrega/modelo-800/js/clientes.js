@@ -119,7 +119,7 @@
     return '<li class="cped">' +
       '<div class="cped__a"><span class="cped__n">Pedido nº ' + esc(o.numero) + '</span><span class="cped__d">' + data(o.criadoEm) + "</span></div>" +
       '<p class="cped__i">' + esc(o.itens.map(function (i) { return i.quantidade + "x " + i.nome; }).join(", ")) + "</p>" +
-      '<div class="cped__b"><span class="cped__t">' + money(o.total) + (o.frete === null ? " + frete" : "") + '</span><span class="st st--' + esc(o.status) + '">' + esc(st) + "</span>" +
+      '<div class="cped__b"><span class="cped__t">' + money(o.total) + (o.frete === null ? " + frete" : "") + '</span><span class="st st--' + esc(o.status) + '">' + esc(st) + "</span>" + (P().estTag ? P().estTag(o) : "") +
         '<button class="btn btn--sm btn--light cped__go" type="button" data-cli-pedido="' + esc(o.id) + '">Ver pedido<span class="sr-only"> nº ' + esc(o.numero) + "</span></button>" +
       "</div></li>";
   }

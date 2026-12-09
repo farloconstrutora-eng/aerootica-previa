@@ -1952,3 +1952,51 @@ mark { background: #fde68a; color: var(--ink); border-radius: 2px; padding: 0 1p
 .co-alert--info [data-email-st] { color: var(--ink-2); margin: 0; }
 /* confirmar-email.html */
 .acc-state .acc-actions { margin-top: var(--sp-2); }
+
+/* ===== FARLO-108 (09/12): cartão pela página do Asaas e estorno automático (contrato v1.5 §6 e §7) ===== */
+/* checkout: no cartão ficam só parcelas, CPF e o aviso de que os dados são digitados no Asaas */
+.card-asaas { margin: 0; padding: var(--sp-4) var(--sp-5); border-left: 2px solid var(--ink); background: var(--white); border-radius: var(--radius); font-size: .95rem; color: var(--ink); max-width: var(--measure); }
+/* pedido.html na volta do Asaas */
+.acc-retorno { display: grid; gap: var(--sp-5); }
+.acc-retorno .acc-state { max-width: 40rem; }
+.acc-conf { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--sp-4); }
+.acc-conf .acc-title { grid-column: 2; }
+.acc-conf .cspin { grid-row: 1; }
+.acc-conf p { grid-column: 1 / -1; margin: 0; }
+.acc-pago { padding-top: 0; }
+.acc-pago h1:focus { outline: none; }
+/* etiqueta longa do comprador ("Cancelado · estorno em andamento"): pode quebrar no celular */
+.st--longo { white-space: normal; text-align: center; line-height: 1.25; padding-top: .3rem; padding-bottom: .3rem; }
+/* Meus pedidos no celular: a etiqueta longa vai para a linha de baixo, sem espremer o número do pedido */
+@media (max-width: 639px) { .acc-order .st--longo { grid-column: 1 / -1; justify-self: start; text-align: left; } }
+/* painel: etiqueta do estorno ao lado do status. Cores do FARLO-71, sem cor nova:
+   Estornado = grafite · Estorno em andamento = âmbar · Estorno falhou = vermelho. O texto sempre diz o estado. */
+.est { display: inline-flex; align-items: center; gap: .3rem; min-height: 24px; padding: 0 .6rem; border-radius: 99px; font-size: .68rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; border: 1px solid var(--ink-2); color: var(--ink-2); background: var(--white); }
+.admin .est--ok { background: var(--c-graphite); border-color: var(--c-graphite); color: #fff; }
+.admin .est--pend { background: var(--c-amber); border-color: var(--c-amber); color: #111112; }
+.admin .est--falhou { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.st + .est { margin-left: .3rem; }
+.hrow__st { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.hrow__st .st + .est, .cped__b .st + .est { margin-left: 0; }
+/* celular: com etiqueta de estorno, status e etiqueta descem para uma 3ª linha (não apertam o nome do cliente) */
+@media (max-width: 899px) { .hrow__st:has(.est) { grid-column: 1 / -1; grid-row: 3; justify-self: start; } }
+.od__est { margin: .4rem 0 0; color: var(--c-red, #b42318); font-weight: 600; font-size: .9rem; }
+.nrow__t .est { margin-right: .35rem; }
+/* asaas-demo.html: simulação neutra da página de pagamento (sem marca do Asaas) */
+.asd-pg { background: #eceff1; min-height: 100vh; }
+.asd { min-height: 100vh; display: grid; place-items: center; padding: var(--sp-6) var(--sp-4); }
+.asd__card { width: min(100%, 30rem); background: #fff; border: 1px solid #cfd6db; border-radius: 12px; padding: clamp(1.25rem, 5vw, 2.25rem); display: grid; gap: var(--sp-4); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2933; }
+.asd__aviso { justify-self: start; margin: 0; padding: .25rem .7rem; border-radius: 99px; background: #fff4d6; border: 1px solid #b54708; color: #6b2a00; font-size: .78rem; font-weight: 600; letter-spacing: .04em; }
+.asd__t { font-family: inherit; font-size: clamp(1.35rem, 1.1rem + 1vw, 1.7rem); font-weight: 600; line-height: 1.2; margin: 0; }
+.asd__on { display: grid; gap: var(--sp-4); }
+.asd__on[hidden], .asd__erro[hidden] { display: none; }
+.asd__res { display: grid; gap: .6rem; margin: 0; padding: var(--sp-4); background: #f5f7f8; border-radius: 8px; }
+.asd__res div { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.asd__res dt { color: #52606d; font-size: .9rem; }
+.asd__res dd { margin: 0; font-weight: 500; text-align: right; }
+.asd__total { border-top: 1px solid #cfd6db; padding-top: .6rem; }
+.asd__total dd { font-size: 1.25rem; font-weight: 700; }
+.asd__nota { margin: 0; font-size: .9rem; color: #3e4c59; }
+.asd__acts { display: grid; gap: .6rem; }
+.asd__acts .btn { min-height: 48px; font-family: inherit; }
+.asd__erro { display: grid; gap: var(--sp-4); justify-items: start; }

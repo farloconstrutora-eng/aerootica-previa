@@ -22,6 +22,17 @@
   function dataBR(iso) { var p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; }
   function dataISO(br) { var n = String(br || "").trim().split("/"); return n.length === 3 ? n[2] + "-" + n[1] + "-" + n[0] : null; }
   function selo(st) { return '<span class="st st--' + esc(st) + '">' + esc(STATUS_TXT[st] || st) + "</span>"; }
+  /* Cancelado com estorno (contrato v1.5 §7): o comprador vê o que houve com o dinheiro.
+     "Estorno falhou" é assunto da loja (ela refaz pelo app do Asaas): para o comprador continua "em andamento". */
+  function estornoDe(o) {
+    var st = o && o.status === "cancelado" && o.pagamento ? o.pagamento.status : "";
+    return st === "estornado" ? "feito" : st === "estorno_pendente" || st === "estorno_falhou" ? "andamento" : "";
+  }
+  function seloPedido(o) {
+    var e = estornoDe(o);
+    if (!e) return selo(o.status);
+    return '<span class="st st--cancelado st--longo">' + (e === "feito" ? "Cancelado · valor estornado" : "Cancelado · estorno em andamento") + "</span>";
+  }
   function freteTxt(v) { return v === null || v === undefined ? "A combinar pelo WhatsApp" : v === 0 ? "Grátis" : money(v); }
 
   /* ---------- volta e 401 ---------- */
@@ -445,7 +456,7 @@
     function linha(o) {
       return '<li class="acc-order">' +
         '<div class="acc-order__info"><p class="acc-order__n">Pedido nº ' + esc(o.numero) + '</p><p class="small muted">' + esc(dataBR(o.criadoEm)) + " · " + money(o.total) + "</p></div>" +
-        selo(o.status) +
+        seloPedido(o) +
         '<a class="link acc-order__ver" href="pedido.html?id=' + encodeURIComponent(o.id) + '">Ver pedido<span class="sr-only"> nº ' + esc(o.numero) + "</span></a></li>";
     }
     function pedidos() {
@@ -517,7 +528,7 @@
     var id = param("id");
 
     function erro(titulo, texto, acts) {
-      $("[data-wait]").hidden = true; $("[data-on]").hidden = true;
+      $("[data-wait]").hidden = true; $("[data-on]").hidden = true; $("[data-asaas]").hidden = true;
       $("[data-erro-tit]").textContent = titulo;
       $("[data-erro-txt]").textContent = texto;
       $("[data-erro-acts]").innerHTML = acts;
@@ -530,7 +541,7 @@
       document.title = "Pedido " + o.numero + " | Aero Ótica";
       $("[data-feito]").textContent = "Feito em " + dataBR(o.criadoEm);
       $("[data-titulo]").textContent = "Pedido nº " + o.numero;
-      $("[data-selo]").innerHTML = selo(o.status);
+      $("[data-selo]").innerHTML = seloPedido(o);
 
       /* Pagar agora (o checkout abre direto no pagamento deste pedido) */
       var pagar = $("[data-pagar]");
@@ -553,7 +564,9 @@
       }).join("");
       var s = $("[data-saida]");
       s.hidden = !saida;
-      if (saida) s.innerHTML = "<strong>" + esc(STATUS_TXT[o.status]) + (quando[o.status] ? " em " + esc(dataBR(quando[o.status])) : "") + ".</strong> " + esc(frase(o.status));
+      var est = estornoDe(o);
+      if (saida) s.innerHTML = "<strong>" + esc(STATUS_TXT[o.status]) + (quando[o.status] ? " em " + esc(dataBR(quando[o.status])) : "") + ".</strong> " +
+        esc(est === "feito" ? "O valor foi estornado para a forma de pagamento que você usou." : est === "andamento" ? "O estorno do valor está em andamento, pela mesma forma de pagamento." : frase(o.status));
 
       /* Rastreio: só correio, depois de pago */
       var ras = $("[data-rastreio]"), rc = $("[data-rastreio-c]");
@@ -586,18 +599,88 @@
         (!saida && o.status !== "enviado" && ent.prazo ? '<p class="acc-prazo">Previsão de entrega: ' + esc(dataBR(ent.prazo)) + "</p>" : "");
 
       /* Pagamento */
-      $("[data-pagamento]").textContent = pag.metodo === "cartao" ? "Cartão de crédito em " + (pag.parcelas || 1) + "x" : "Pix";
+      $("[data-pagamento]").textContent = (pag.metodo === "cartao" ? "Cartão de crédito em " + (pag.parcelas || 1) + "x" : "Pix") +
+        (est === "feito" ? ". Valor estornado" + (pag.estornadoEm ? " em " + dataBR(pag.estornadoEm) : "") + "." : est === "andamento" ? ". Estorno em andamento." : "");
 
       /* WhatsApp da loja */
       $("[data-wa]").href = A.wa(o.status === "aguardando_pagamento"
         ? "Olá, Aero Ótica! Preciso de ajuda com o pagamento do pedido nº " + o.numero + "."
         : "Olá, Aero Ótica! Tenho uma dúvida sobre o pedido nº " + o.numero + ".");
 
-      $("[data-wait]").hidden = true; $("[data-erro]").hidden = true; $("[data-on]").hidden = false;
+      $("[data-wait]").hidden = true; $("[data-erro]").hidden = true; $("[data-asaas]").hidden = true; $("[data-on]").hidden = false;
+    }
+
+    /* ---------- volta da página de pagamento do Asaas (contrato v1.5 §6) ----------
+       Confirmando → aprovado (a confirmação do checkout, com o selo da Toga e o WhatsApp) · não aprovado · tempo esgotado.
+       Consulta AeroAPI.pedidos.get a cada 5 s, por até 2 min. Quem confirma é o webhook no servidor, nunca a volta. */
+    var ASAAS_A_CADA = 5000, ASAAS_LIMITE = 120000, asaasPedido = null, asaasTimer = null;
+    function semRetorno() { try { history.replaceState(null, "", "pedido.html?id=" + encodeURIComponent(id)); } catch (e) { /* file:// em alguns navegadores */ } }
+    function asaasEstado(q, o) {
+      var box = $("[data-asaas]"), atual = $('[data-asaas-st="' + q + '"]', box);
+      $("[data-wait]").hidden = true; $("[data-on]").hidden = true; $("[data-erro]").hidden = true;
+      if (q === "aprovado") {
+        A.pedidoOk(atual, o);
+        if (A.esvaziarCarrinhoDe) A.esvaziarCarrinhoDe(o.id);   /* m800.js: só se este pedido saiu do carrinho atual */
+        document.title = "Pedido confirmado | Aero Ótica";
+      } else if (q === "recusado") {
+        /* pedido ainda aberto: Pix e nova cobrança no mesmo pedido; pedido encerrado: volta ao checkout com o carrinho */
+        $("[data-asaas-pix]", box).href = o.status === "aguardando_pagamento" ? "checkout.html?pedido=" + encodeURIComponent(o.id) : "checkout.html";
+        $("[data-asaas-erro]", box).hidden = true;
+        document.title = "Pagamento não aprovado | Aero Ótica";
+      } else if (q === "tempo") document.title = (o ? "Pedido " + o.numero : "Pedido") + " | Aero Ótica";
+      $$("[data-asaas-st]", box).forEach(function (d) { d.hidden = d !== atual; });
+      box.hidden = false;
+      if (q !== "confirmando") {
+        semRetorno();
+        var h = $("h1", atual); if (h) h.focus();
+      }
+    }
+    function confirmarAsaas() {
+      var ini = Date.now();
+      clearTimeout(asaasTimer);
+      asaasEstado("confirmando");
+      document.title = "Confirmando pagamento | Aero Ótica";
+      function seguir() {
+        if (Date.now() - ini >= ASAAS_LIMITE) { asaasEstado("tempo", asaasPedido); return; }
+        asaasTimer = setTimeout(checar, ASAAS_A_CADA);
+      }
+      function checar() {
+        API.pedidos.get(id).then(function (o) {
+          asaasPedido = o;
+          $("[data-asaas-num]").textContent = "Pedido nº " + o.numero + ". Estamos esperando a resposta do Asaas.";
+          var pg2 = o.pagamento || {};
+          if (["pago", "separado", "enviado"].indexOf(o.status) >= 0) { asaasEstado("aprovado", o); return; }
+          if (o.status === "pagamento_recusado" || (o.status === "aguardando_pagamento" && pg2.status === "recusado")) { asaasEstado("recusado", o); return; }
+          if (o.status !== "aguardando_pagamento") { semRetorno(); render(o); return; }   /* expirado ou cancelado: o pedido explica */
+          seguir();
+        }, function (e) {
+          if (e && e.status === 401) { irParaLogin(); return; }
+          if (e && (e.status === 404 || e.codigo === "nao_encontrado")) { naoAchou(); return; }
+          seguir();   /* sem conexão: tenta de novo até o limite */
+        });
+      }
+      checar();
+    }
+    function tentarDeNovo(btn) {
+      var o = asaasPedido, err = $("[data-asaas-erro]");
+      if (!o || o.status !== "aguardando_pagamento") { location.href = "checkout.html"; return; }
+      err.hidden = true;
+      espera(btn, true, "Abrindo o pagamento…");
+      /* nova cobrança no mesmo pedido (contrato v1.5 §6, passo 3) */
+      API.pedidos.pagar(o.id, { metodo: "cartao", parcelas: (o.pagamento && o.pagamento.parcelas) || 1 }).then(function (r) {
+        if (r && r.redirecionarPara) { location.assign(r.redirecionarPara); return; }
+        espera(btn, false); semRetorno(); carregar();
+      }, function (e) {
+        espera(btn, false);
+        if (e && e.status === 401) { irParaLogin(); return; }
+        if (e && e.status === 409) { semRetorno(); carregar(); return; }
+        err.textContent = msg(e); err.hidden = false;
+      });
     }
 
     function carregar() {
       if (!id) { naoAchou(); return; }
+      if (param("retorno") === "asaas" && !asaasPedido) { confirmarAsaas(); return; }
       $("[data-wait]").hidden = false; $("[data-erro]").hidden = true;
       API.conta.pedido(id).then(render, function (e) {
         if (e && e.status === 401) { irParaLogin(); return; }
@@ -607,6 +690,8 @@
     }
     pg.addEventListener("click", function (e) {
       if (e.target.closest("[data-ped-retry]")) { carregar(); return; }
+      var tn = e.target.closest("[data-asaas-tentar]");
+      if (tn) { if (!tn.disabled) tentarDeNovo(tn); return; }
       var c = e.target.closest("[data-copiar]");
       if (c) {
         copiar(c.getAttribute("data-copiar")).then(function () {

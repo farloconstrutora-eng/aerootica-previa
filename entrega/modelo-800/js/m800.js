@@ -360,8 +360,6 @@
   function chave() { return cart.map(function (i) { return i.id + ":" + i.q; }).sort().join(","); }
   function dataBR(iso) { var p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; }
   function hora(iso) { var d = new Date(iso); return isNaN(d) ? "" : ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
-  function fone(t) { return A.maskPhone(t || ""); }
-  function cepFmt(c) { return A.maskCep(c || ""); }
   function freteTxt(valor) { return valor === null || valor === undefined ? "A combinar" : valor === 0 ? "Grátis" : money(valor); }
 
   /* Botão em espera: texto trocado e desabilitado (regra geral dos textos) */
@@ -699,7 +697,7 @@
   function textoBotaoPagar() {
     var b = $("[data-pay-btn]");
     if (!b || b.disabled) return;
-    b.textContent = metodo() === "cartao" ? "Pagar " + money(totais().total) : "Gerar código Pix";
+    b.textContent = metodo() === "cartao" ? "Ir para o pagamento" : "Gerar código Pix";
   }
   /* Parcelas: PROVISÓRIO até 6x sem juros (a cliente confirma) */
   function renderInstallments() {
@@ -729,13 +727,6 @@
     }
     if (n === 3) {
       if (precisaCpf()) ok = A.mark(f.cpf, !A.validCpf(f.cpf.value)) && ok;
-      if (metodo() === "cartao") {
-        var cn = $("#cc-n"), cnome = $("#cc-nome"), cv = $("#cc-v"), cc = $("#cc-c");
-        ok = A.mark(cn, !A.validCard(cn.value)) && ok;
-        ok = A.mark(cnome, !cnome.value.trim()) && ok;
-        ok = A.mark(cv, !A.validExp(cv.value)) && ok;
-        ok = A.mark(cc, !A.validCvv(cc.value)) && ok;
-      }
     }
     $("[data-alert]").hidden = ok || n === 1;
     if (!ok) { var bad = $('[data-step="' + n + '"] [aria-invalid="true"]', f); if (bad) bad.focus(); }
@@ -779,14 +770,6 @@
     aviso(""); go(3);
     if (cart.length) openCart();
   }
-  /* 402: volta ao pagamento com a mensagem do servidor */
-  function avisoRecusa(e) {
-    co.pedido = null; /* o pedido recusado devolve o estoque; o próximo pagamento cria outro */
-    aviso("<p><strong>Pagamento recusado</strong></p><p>" + A.esc((e && e.mensagem) || "O cartão foi recusado. Confira os dados ou escolha outro cartão ou o Pix.") + "</p>" +
-      '<div class="co-alert__acts"><button class="btn btn--sm btn--ghost" type="button" data-recusa-cartao>Tentar de novo</button>' +
-      '<button class="btn btn--sm btn--light" type="button" data-recusa-pix>Pagar com Pix</button></div>');
-  }
-
   /* 403 email_nao_confirmado (contrato §3.1): a partir da segunda compra; carrinho e dados ficam na tela */
   function avisoEmail(repetiu) {
     var em = co.usuario && co.usuario.email;
@@ -827,20 +810,23 @@
   function pagar() {
     var btn = $("[data-pay-btn]"), wait = $("[data-pay-wait]"), m = metodo();
     aviso("");
-    espera(btn, true, "Processando…"); wait.hidden = false;
+    espera(btn, true, m === "cartao" ? "Abrindo o pagamento…" : "Processando…"); wait.hidden = m === "cartao";
     var fim = function () { espera(btn, false); wait.hidden = true; textoBotaoPagar(); };
     var conferir = co.retomada ? Promise.resolve() : carregar(true).then(function () {
       if (conferirEstoque().length) { var e = new API.Erro(409, "estoque_local", ""); throw e; }
     });
     conferir.then(criarPedido).then(function (o) {
-      var d = m === "pix" ? { metodo: "pix" } : { metodo: "cartao", parcelas: parcelas(),
-        cartao: { nome: $("#cc-nome").value.trim(), numero: A.digits($("#cc-n").value), validade: $("#cc-v").value, cvv: A.digits($("#cc-c").value) } };
-      return API.pedidos.pagar(o.id, d);
+      return API.pedidos.pagar(o.id, m === "pix" ? { metodo: "pix" } : { metodo: "cartao", parcelas: parcelas() });
     }).then(function (r) {
-      fim();
       co.pedido = r.pedido;
-      if (r.redirecionarPara) { location.href = r.redirecionarPara; return; } /* link hospedado do Asaas, se o back-end escolher (contrato §6) */
-      limparCartao();
+      /* Cartão (contrato v1.5 §6): vai para a página de pagamento do Asaas com o carrinho guardado como está.
+         A volta cai em pedido.html?id=<id>&retorno=asaas, que confere o pagamento e esvazia o carrinho se aprovar. */
+      if (r.redirecionarPara) {
+        if (!co.retomada) A.marcarCarrinhoDe(r.pedido.id);
+        location.assign(r.redirecionarPara);
+        return;
+      }
+      fim();
       if (m === "pix") mostrarPix(r.pix); else concluir(r.pedido);
     }, function (e) {
       fim();
@@ -848,7 +834,6 @@
       if (e.codigo === "estoque_local") { focaAlerta(); return; }
       if (e.status === 401) { sessaoAcabou(); return; }
       if (e.status === 409 && e.codigo === "estoque_insuficiente") { avisoEstoque409(e); return; }
-      if (e.status === 402) { avisoRecusa(e); return; }
       if (e.status === 403 && e.codigo === "email_nao_confirmado") { avisoEmail(emailTentou); emailTentou = false; return; }
       if (e.status === 409 && e.codigo === "transicao_invalida" && co.pedido) { conferirPedido(); return; }
       if (e.status === 422) {
@@ -860,7 +845,6 @@
       aviso("<p>" + (e.status === 0 || e.status >= 500 ? msgRede() : A.esc(e.mensagem || msgRede())) + "</p>");
     });
   }
-  function limparCartao() { ["cc-n", "cc-nome", "cc-v", "cc-c"].forEach(function (id) { var i = document.getElementById(id); if (i) i.value = ""; }); }
   /* O pedido mudou de status por fora (ex.: o Pix caiu enquanto a pessoa voltava): lê de novo e segue */
   function conferirPedido() {
     API.pedidos.get(co.pedido.id).then(function (o) {
@@ -937,41 +921,10 @@
   }
 
   /* ---------- concluído ---------- */
-  /* Mensagem para o WhatsApp da Daniella (textos-entrega 2.5): sem CPF, e-mail, senha nem cartão; linha sem dado sai */
-  function mensagem(o) {
-    var e = o.entrega || {}, pg = o.pagamento || {};
-    return "Olá, Aero Ótica! Acabei de pagar um pedido pelo site.\n\n" +
-      "Pedido nº " + o.numero + "\n\n" +
-      "Itens:\n" + o.itens.map(function (i) { return "• " + i.quantidade + "x " + i.nome + " — " + money(i.quantidade * i.precoUnit); }).join("\n") + "\n\n" +
-      "Subtotal: " + money(o.subtotal) + "\n" +
-      "Frete: " + (o.frete === null ? "a combinar" : o.frete === 0 ? "Grátis" : money(o.frete)) + "\n" +
-      "Total: " + money(o.total) + "\n" +
-      "Pagamento: " + (pg.metodo === "cartao" ? "Cartão em " + (pg.parcelas || 1) + "x" : "Pix") + "\n\n" +
-      "Entrega:\n" + e.rua + ", " + e.numero + (e.complemento ? " " + e.complemento : "") + "\n" +
-      e.bairro + ", " + e.cidade + " - " + e.uf + ", CEP " + cepFmt(e.cep) + "\n\n" +
-      "Meus dados:\n" +
-      "• Nome: " + o.cliente.nome + "\n" +
-      "• Telefone: " + fone(o.cliente.telefone);
-  }
   function concluir(o) {
     pararPix();
     co.pedido = o;
-    var ok = $('[data-co-view="ok"]'), e = o.entrega || {}, pg = o.pagamento || {};
-    var row = function (k, v) { return "<dt>" + k + "</dt><dd>" + v + "</dd>"; };
-    $("[data-ok-sub]", ok).textContent = "Recebemos o pagamento do pedido nº " + o.numero + ". Para a gente combinar os detalhes, envie o pedido para o WhatsApp da loja.";
-    var cartao = $("[data-ok-cartao]", ok);
-    cartao.hidden = pg.metodo !== "cartao";
-    cartao.textContent = "Pagamento aprovado no cartão em " + (pg.parcelas || 1) + "x.";
-    $("[data-ok-list]", ok).innerHTML =
-      row("Itens", o.itens.map(function (i) { return i.quantidade + "x " + A.esc(i.nome); }).join("<br>")) +
-      row("Entrega para", A.esc(e.rua + ", " + e.numero + (e.complemento ? " " + e.complemento : "")) + "<br>" + A.esc(e.bairro + ", " + e.cidade + " - " + e.uf) + ', <span style="white-space:nowrap">CEP ' + A.esc(cepFmt(e.cep)) + "</span>") +
-      row("Telefone", A.esc(fone(o.cliente.telefone))) +
-      row("Frete", o.frete === null ? "Frete a combinar pelo WhatsApp" : freteTxt(o.frete)) +
-      /* PROVISÓRIO: previsão pelo prazo da loja */
-      (e.prazo ? row("Previsão de entrega", dataBR(e.prazo)) : "") +
-      row("Forma de pagamento", pg.metodo === "cartao" ? "Cartão de crédito em " + (pg.parcelas || 1) + "x" : "Pix") +
-      row("Total", money(o.total) + (o.frete === null ? " + frete" : ""));
-    $("[data-ok-wa]", ok).href = A.wa(mensagem(o));
+    A.pedidoOk($('[data-co-view="ok"]'), o);   /* aero.js: a mesma confirmação da volta do Asaas (pedido.html) */
     if (!co.retomada) { cart = []; save(); }
     mostrar("ok");
   }
@@ -1003,8 +956,6 @@
       if (t.closest("[data-ajustar]")) { ajustarCarrinho(); return; }
       if (t.closest("[data-email-reenviar]")) { reenviarEmail(t.closest("[data-email-reenviar]")); return; }
       if (t.closest("[data-email-ja]")) { emailTentou = true; pagar(); return; }
-      if (t.closest("[data-recusa-cartao]")) { aviso(""); var n = $("#cc-n"); n.focus(); n.select(); return; }
-      if (t.closest("[data-recusa-pix]")) { aviso(""); f.pagamento.value = "pix"; prepararPagamento(); indicador(3); $('[name="pagamento"][value="pix"]', f).focus(); return; }
     });
     f.addEventListener("input", function (e) {
       if (e.target.getAttribute("aria-invalid") === "true") A.mark(e.target, false);
@@ -1078,6 +1029,11 @@
     go(1, true);
     summary();
   }
+  /* Voltou da página do Asaas pelo botão Voltar do navegador (página restaurada do cache): o botão de pagar volta a funcionar */
+  window.addEventListener("pageshow", function (e) {
+    var b = document.querySelector("[data-pay-btn]");
+    if (e.persisted && b && b.disabled) { espera(b, false); textoBotaoPagar(); }
+  });
 
   /* Confere o carrinho com o estoque atual: tira o que esgotou e ajusta o que passou do limite.
      Devolve a lista de avisos (vazia = tudo certo). */
@@ -1116,6 +1072,17 @@
     }
     API.auth.me().then(mostrar, function () { mostrar(null); });
   }
+
+  /* Volta do Asaas (FARLO-108): o carrinho só esvazia quando o pedido que saiu dele é aprovado */
+  var CARRINHO_DE = "aero-asaas-carrinho";
+  A.marcarCarrinhoDe = function (id) { try { sessionStorage.setItem(CARRINHO_DE, id); } catch (e) { /* sem armazenamento: o carrinho fica */ } };
+  A.esvaziarCarrinhoDe = function (id) {
+    var marcado = null;
+    try { marcado = sessionStorage.getItem(CARRINHO_DE); } catch (e) { marcado = null; }
+    if (marcado !== id) return;
+    try { sessionStorage.removeItem(CARRINHO_DE); } catch (e) { /* sem armazenamento */ }
+    cart = []; save(); paint();
+  };
 
   /* ---------- eventos ---------- */
   function tudo() { renderShop(); renderPdp(); paint(); renderInstallments(); }

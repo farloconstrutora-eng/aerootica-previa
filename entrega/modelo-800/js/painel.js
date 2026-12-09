@@ -216,6 +216,12 @@
     return p.metodo === "pix" ? "Pix" : "Cartão de crédito" + (p.parcelas > 1 ? " em " + p.parcelas + "x" : " à vista");
   }
   function chip(st) { return '<span class="st st--' + esc(st) + '">' + esc(STATUS_TXT[st] || st) + "</span>"; }
+  /* Estorno automático ao cancelar pedido pago (contrato v1.5 §7): etiqueta ao lado do status.
+     Cores do FARLO-71: grafite = estornado, âmbar = em andamento, vermelho = falhou (a loja faz pelo app do Asaas). */
+  var ESTORNO = { estornado: ["ok", "Estornado"], estorno_pendente: ["pend", "Estorno em andamento"], estorno_falhou: ["falhou", "Estorno falhou"] };
+  function estorno(o) { return (o && o.pagamento && ESTORNO[o.pagamento.status]) || null; }
+  function estTag(o) { var e = estorno(o); return e ? '<span class="est est--' + e[0] + '">' + e[1] + "</span>" : ""; }
+  function foiPago(o) { return ENTREGA.indexOf(o.status) >= 0 || (o.pagamento && o.pagamento.status === "confirmado"); }
   /* Cores do painel (FARLO-71): vermelho = atrasado, âmbar = vence hoje. O selo sempre leva o texto. */
   function venceHoje(o) { return o.sit === "noprazo" && ymd(o.entrega.prazo) === ymd(new Date().toISOString()); }
   function selo(o) { return o.sit === "atrasado" ? '<span class="late">Atrasado</span>' : venceHoje(o) ? '<span class="soon">Vence hoje</span>' : ""; }
@@ -272,7 +278,7 @@
     return all.filter(function (o) {
       if (ent && ENTREGA.indexOf(o.status) < 0) return false;
       if (ent && !semSit && !passaSit(o, f.sit)) return false;
-      if (!ent && f.st && o.status !== f.st) return false;
+      if (!ent && f.st && (f.st === "estornados" ? !estorno(o) : o.status !== f.st)) return false;
       if (!ent) {
         var d = ymd(o.criadoEm), fx = faixa(f);
         if (fx[0] && d < fx[0]) return false;
@@ -295,7 +301,7 @@
     historico: ["Histórico", "Todos os pedidos, um por linha. Clique no título da coluna para ordenar e na linha para abrir o pedido."],
     produtos: ["Produtos", "Cadastre as peças da loja, ajuste o estoque e escolha o que aparece no site."],
     clientes: ["Clientes", "Quem criou conta na loja. Esses dados são pessoais: use só para atender pedidos e não compartilhe."],
-    notificacoes: ["Notificações", "Avisos de pedido pago e de estoque baixo. Esta lista se atualiza sozinha."]
+    notificacoes: ["Notificações", "Avisos de pedido pago, de estorno e de estoque baixo. Esta lista se atualiza sozinha."]
   };
   function render() {
     var ped = aba === "inicio" || aba === "historico";
@@ -369,7 +375,7 @@
       return ativos.filter(function (o) { return passaSit(o, id) && bate(o, b); }).length;
     } : null);
     $("[data-view-filter]").innerHTML = chips(VISTAS, vista, "data-vista");
-    $("[data-status-filter]").innerHTML = chips([{ id: "", nome: "Todos" }].concat(ST_HISTORICO.map(function (s) { return { id: s, nome: STATUS_TXT[s] }; })), f.st, "data-st");
+    $("[data-status-filter]").innerHTML = chips([{ id: "", nome: "Todos" }].concat(ST_HISTORICO.map(function (s) { return { id: s, nome: STATUS_TXT[s] }; })).concat([{ id: "estornados", nome: "Estornados" }]), f.st, "data-st");
     $("[data-per-box]").hidden = ent;
     $("[data-per-filter]").innerHTML = chips(PERIODOS, f.per, "data-per");
     $("[data-dates-box]").hidden = ent || f.per !== "custom";
@@ -532,7 +538,7 @@
           '<span class="hrow__itens" title="' + esc(itensTxt(o)) + '">' + hl(itensTxt(o), b) + "</span>" +
           '<span class="hrow__total">' + totalTxt(o) + "</span>" +
           '<span class="hrow__pag">' + pg + "</span>" +
-          '<span class="hrow__st">' + chip(o.status) + "</span>" +
+          '<span class="hrow__st">' + chip(o.status) + estTag(o) + "</span>" +
           '<span class="hrow__ent">' + entregaCurta(o) + "</span>" +
         "</button></li>";
       }).join("") + "</ul>" +
@@ -577,7 +583,8 @@
     $("[data-order-body]").innerHTML =
       '<p class="od__msg" role="status" data-od-msg>' + esc(aviso || "") + "</p>" +
       '<dl class="od">' +
-        row("Status", chip(o.status)) +
+        row("Status", chip(o.status) + estTag(o) +
+          (o.pagamento && o.pagamento.status === "estorno_falhou" ? '<p class="od__est">Faça o estorno pelo app do Asaas.</p>' : "")) +
         row("Compra", compraTxt(o.criadoEm) + ", " + hora(o.criadoEm)) +
         (ent ? row("Prazo de entrega", "<strong>até " + ddmm(o.entrega.prazo) + "</strong> (" + quando(o.entrega.prazo) + ")") + row("Situação", sitTxt) : "") +
         row("Comprador", esc(o.cliente.nome)) +
@@ -698,22 +705,45 @@
   }
   function cancelarPedido() {
     var o = aberto; if (!o) return;
+    var pago = foiPago(o);
     confirmar({
       titulo: "Cancelar o pedido nº " + o.numero + "?",
-      texto: "O pedido sai da fila de entregas. Se já foi pago, o estorno é feito à parte, no Asaas.",
+      /* contrato v1.5 §7: pedido pago → o servidor pede o estorno ao Asaas no mesmo PATCH */
+      texto: pago ? "O valor de " + money(o.total) + " volta automaticamente para o cliente pelo Asaas, e as peças voltam ao estoque."
+        : "As peças voltam ao estoque.",
       sim: "Cancelar pedido",
       acao: function () { return chamar(API.admin.atualizarPedido(o.id, { status: "cancelado" })); },
       depois: function (n) {
         n.sit = sit(n); aberto = n; trocarPedido(n);
         if (aba === "inicio" || aba === "historico") renderPedidos();
-        desenharPedido(n, "Pedido cancelado.");
+        var est = n.pagamento && n.pagamento.status;
+        desenharPedido(n, est === "estorno_pendente" ? "Pedido cancelado. O estorno foi pedido ao Asaas." : "Pedido cancelado.");
         $("#order-title").setAttribute("tabindex", "-1"); $("#order-title").focus();
+        /* o Asaas confirma o estorno em segundos (webhook): confere de novo para trocar a etiqueta e trazer a notificação */
+        if (est === "estorno_pendente") conferirEstorno(n.id, 0);
       },
       erro: function (e) {
         if (e && e.status === 409) { abrirPedido(o.id, "Este pedido já mudou de status. A tela foi atualizada. Confira e tente de novo."); carregarPedidos(); return "Este pedido já mudou de status. A tela foi atualizada."; }
         return null;
       }
     });
+  }
+
+  /* Estorno em andamento: confere o pedido a cada 6 s (até 5 vezes) e, quando mudar, atualiza lista, modal aberto e avisos */
+  function conferirEstorno(id, n) {
+    if (n >= 5) return;
+    setTimeout(function () {
+      if (fechado) return;
+      chamar(API.admin.pedido(id)).then(function (o) {
+        if (o.pagamento && o.pagamento.status === "estorno_pendente") { conferirEstorno(id, n + 1); return; }
+        o.sit = sit(o); trocarPedido(o);
+        if (aba === "inicio" || aba === "historico") renderPedidos();
+        if (aberto && aberto.id === id && !$("#order-modal").hidden) {
+          aberto = o; desenharPedido(o, o.pagamento.status === "estornado" ? "Estorno confirmado pelo Asaas." : "O estorno não foi feito. Faça pelo app do Asaas.");
+        }
+        resumo();
+      }, function () { conferirEstorno(id, n + 1); });
+    }, 6000);
   }
 
   /* ---------- notificações ---------- */
@@ -757,7 +787,8 @@
     box.innerHTML = '<ul class="nlist">' + N.lista.map(function (n) {
       return '<li class="nrow' + (n.lida ? "" : " nrow--new") + '" data-nrow="' + esc(n.id) + '">' +
         '<div class="nrow__a">' +
-          '<p class="nrow__t">' + (n.lida ? "" : '<span class="nbadge">Nova</span> ') + esc(n.titulo) + "</p>" +
+          '<p class="nrow__t">' + (n.lida ? "" : '<span class="nbadge">Nova</span> ') +
+            (n.tipo === "estorno_falhou" ? '<span class="est est--falhou">Estorno falhou</span>' : n.tipo === "pedido_estornado" ? '<span class="est est--ok">Estornado</span>' : "") + esc(n.titulo) + "</p>" +
           '<p class="nrow__x">' + esc(n.texto) + "</p>" +
           '<p class="nrow__d"><time datetime="' + esc(n.criadaEm) + '">' + quandoNot(n.criadaEm) + "</time></p>" +
         "</div>" +
@@ -899,6 +930,7 @@
     confirmar: confirmar,
     abrirPedido: function (id) { abrirPedido(id); },
     status: STATUS_TXT,
+    estTag: estTag,
     telTxt: telTxt,
     waNumero: waNumero,
     dataBR: function (s) { var d = D(s); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); },

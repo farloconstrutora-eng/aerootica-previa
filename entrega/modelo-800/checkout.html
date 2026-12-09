@@ -260,7 +260,7 @@
             <!-- Passo 3: Pagamento -->
             <fieldset class="co-step" data-step="3" data-fx="co-passo" hidden>
               <legend class="co-legend">Como você quer pagar?</legend>
-              <p class="demo-note" data-demo-only hidden>Modo de demonstração: nenhuma cobrança é feita. O Pix confirma sozinho em alguns segundos; o cartão terminado em 0002 é recusado.</p>
+              <p class="demo-note" data-demo-only hidden>Modo de demonstração: nenhuma cobrança é feita. O Pix confirma sozinho em alguns segundos. No cartão, uma página de simulação deixa você aprovar ou recusar o pagamento.</p>
 
               <!-- CPF só quando a conta não tem (texto provisório: CPF obrigatório só no checkout, contrato §2) -->
               <div class="co-cpf" data-cpf-box hidden>
@@ -284,13 +284,10 @@
                   <!-- PROVISÓRIO: até 6x sem juros, a cliente ainda confirma -->
                   <div class="inst-list" data-installments></div>
                 </fieldset>
-                <!-- Campos do cartão SEM name: vão só na chamada AeroAPI.pedidos.pagar, nunca no pedido nem na mensagem. Máscara e limite em cada um (lição de 28/11). -->
-                <div class="field"><label for="cc-n">Número do cartão <span class="ast" aria-hidden="true">*</span></label><input id="cc-n" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-number" data-mask="card" placeholder="0000 0000 0000 0000" aria-describedby="cc-n-e"><span class="err" id="cc-n-e">Confira o número do cartão.</span></div>
-                <div class="field"><label for="cc-nome">Nome como está no cartão <span class="ast" aria-hidden="true">*</span></label><input id="cc-nome" required aria-required="true" type="text" autocomplete="cc-name" maxlength="40" aria-describedby="cc-nome-e"><span class="err" id="cc-nome-e">Informe o nome impresso no cartão.</span></div>
-                <div class="row-2"><div class="field"><label for="cc-v">Validade (MM/AA) <span class="ast" aria-hidden="true">*</span></label><input id="cc-v" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-exp" data-mask="exp" placeholder="MM/AA" aria-describedby="cc-v-e"><span class="err" id="cc-v-e">Informe a validade, como 08/29.</span></div><div class="field"><label for="cc-c">Código de segurança <span class="ast" aria-hidden="true">*</span></label><input id="cc-c" required aria-required="true" type="text" inputmode="numeric" autocomplete="cc-csc" data-mask="cvv" placeholder="000" aria-describedby="cc-c-h cc-c-e"><span class="help" id="cc-c-h">3 ou 4 números, no verso do cartão.</span><span class="err" id="cc-c-e">Informe o código de segurança.</span></div></div>
+                <!-- Contrato v1.5 §6 (decisão do Pedro, 09/12): o cartão é digitado na página do Asaas. O site não tem campo de cartão. -->
+                <p class="card-asaas">Você vai para a página segura do Asaas para digitar os dados do cartão. Depois volta para cá.</p>
               </div>
-              <!-- PROVISÓRIO: vale se o cartão passar pelo Asaas sem ser gravado (A DECIDIR, contrato §6) -->
-              <p class="small muted">O pagamento é processado pelo Asaas, uma empresa de pagamentos. A Aero Ótica não guarda os dados do seu cartão.</p>
+              <p class="small muted">O pagamento é processado pelo Asaas. Os dados do cartão são digitados na página do Asaas e não passam pela Aero Ótica.</p>
               <p class="small muted" data-pay-wait hidden role="status">Não feche esta página enquanto o pagamento é processado.</p>
               <div class="form-actions form-actions--row">
                 <button class="btn btn--light" type="button" data-prev="2">Voltar</button>

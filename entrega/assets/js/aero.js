@@ -351,6 +351,46 @@
     document.querySelectorAll("[data-year]").forEach(function (e) { e.textContent = new Date().getFullYear(); });
   }
 
+  /* Pedido pago (FARLO-108): a mesma confirmação no checkout (Pix) e na pedido.html (volta do Asaas).
+     Preenche [data-ok-sub], [data-ok-cartao], [data-ok-list] e [data-ok-wa] dentro de el. */
+  function okMoney(c) { return window.AeroAPI ? window.AeroAPI.centavos(c || 0) : String(c); }
+  function okData(iso) { var p = String(iso || "").slice(0, 10).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; }
+  function okFrete(v) { return v === null || v === undefined ? "A combinar" : v === 0 ? "Grátis" : okMoney(v); }
+  /* Mensagem para o WhatsApp da Daniella (textos-entrega 2.5): sem CPF, e-mail, senha nem cartão; linha sem dado sai */
+  A.pedidoMsg = function (o) {
+    var e = o.entrega || {}, pg = o.pagamento || {};
+    return "Olá, Aero Ótica! Acabei de pagar um pedido pelo site.\n\n" +
+      "Pedido nº " + o.numero + "\n\n" +
+      "Itens:\n" + o.itens.map(function (i) { return "• " + i.quantidade + "x " + i.nome + " — " + okMoney(i.quantidade * i.precoUnit); }).join("\n") + "\n\n" +
+      "Subtotal: " + okMoney(o.subtotal) + "\n" +
+      "Frete: " + (o.frete === null ? "a combinar" : o.frete === 0 ? "Grátis" : okMoney(o.frete)) + "\n" +
+      "Total: " + okMoney(o.total) + "\n" +
+      "Pagamento: " + (pg.metodo === "cartao" ? "Cartão em " + (pg.parcelas || 1) + "x" : "Pix") + "\n\n" +
+      "Entrega:\n" + e.rua + ", " + e.numero + (e.complemento ? " " + e.complemento : "") + "\n" +
+      e.bairro + ", " + e.cidade + " - " + e.uf + ", CEP " + A.maskCep(e.cep || "") + "\n\n" +
+      "Meus dados:\n" +
+      "• Nome: " + o.cliente.nome + "\n" +
+      "• Telefone: " + A.maskPhone(o.cliente.telefone || "");
+  };
+  A.pedidoOk = function (el, o) {
+    var e = o.entrega || {}, pg = o.pagamento || {};
+    var row = function (k, v) { return "<dt>" + k + "</dt><dd>" + v + "</dd>"; };
+    el.querySelector("[data-ok-sub]").textContent = "Recebemos o pagamento do pedido nº " + o.numero + ". Para a gente combinar os detalhes, envie o pedido para o WhatsApp da loja.";
+    var cartao = el.querySelector("[data-ok-cartao]");
+    cartao.hidden = pg.metodo !== "cartao";
+    cartao.textContent = "Pagamento aprovado no cartão em " + (pg.parcelas || 1) + "x.";
+    el.querySelector("[data-ok-list]").innerHTML =
+      row("Itens", o.itens.map(function (i) { return i.quantidade + "x " + A.esc(i.nome); }).join("<br>")) +
+      row("Entrega para", A.esc(e.rua + ", " + e.numero + (e.complemento ? " " + e.complemento : "")) + "<br>" + A.esc(e.bairro + ", " + e.cidade + " - " + e.uf) + ', <span style="white-space:nowrap">CEP ' + A.esc(A.maskCep(e.cep || "")) + "</span>") +
+      row("Telefone", A.esc(A.maskPhone(o.cliente.telefone || ""))) +
+      row("Frete", o.frete === null ? "Frete a combinar pelo WhatsApp" : okFrete(o.frete)) +
+      /* PROVISÓRIO: previsão pelo prazo da loja */
+      (e.prazo ? row("Previsão de entrega", okData(e.prazo)) : "") +
+      row("Forma de pagamento", pg.metodo === "cartao" ? "Cartão de crédito em " + (pg.parcelas || 1) + "x" : "Pix") +
+      row("Total", okMoney(o.total) + (o.frete === null ? " + frete" : ""));
+    el.querySelector("[data-ok-wa]").href = A.wa(A.pedidoMsg(o));
+  };
+
   A.ready = function (fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-base="../">
+<head>
+  <meta charset="utf-8">
+  <script>document.documentElement.className+=" js";</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página de pagamento (simulação)</title>
+  <!-- FARLO-108: simula a página de pagamento do Asaas no modo demo (contrato v1.5 §6). Neutra, sem marca do Asaas. Nunca indexar. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23666'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../assets/css/aero.css">
+  <!-- fx.css (Toga): as outras páginas ligam @view-transition; se esta não ligar, o Chrome loga InvalidStateError ao chegar aqui -->
+  <link rel="stylesheet" href="css/fx.css">
+</head>
+<body class="asd-pg">
+  <main id="conteudo" class="asd" data-asd>
+    <div class="asd__card">
+      <p class="asd__aviso">Só no modo de demonstração</p>
+      <h1 class="asd__t">Página de pagamento (simulação)</h1>
+      <noscript><p>Esta simulação precisa do JavaScript ligado.</p></noscript>
+      <p class="muted js-only" role="status" data-wait>Carregando o pedido…</p>
+
+      <div class="asd__on" data-on hidden>
+        <dl class="asd__res">
+          <div><dt>Recebedor</dt><dd>Aero Ótica</dd></div>
+          <div><dt>Pedido</dt><dd data-num></dd></div>
+          <div><dt>Forma de pagamento</dt><dd data-forma></dd></div>
+          <div class="asd__total"><dt>Valor</dt><dd data-total></dd></div>
+        </dl>
+        <p class="asd__nota">Na loja de verdade, aqui fica a página do Asaas, onde a pessoa digita os dados do cartão. Nesta simulação, escolha o que acontece com o pagamento.</p>
+        <div class="asd__acts">
+          <button class="btn btn--block" type="button" data-r="aprovado">Aprovar pagamento</button>
+          <button class="btn btn--ghost btn--block" type="button" data-r="recusado">Recusar pagamento</button>
+          <button class="btn btn--light btn--block" type="button" data-r="voltar">Voltar sem pagar</button>
+        </div>
+        <p class="form-alert" role="alert" data-msg hidden></p>
+      </div>
+
+      <div class="asd__erro" data-erro hidden>
+        <p data-erro-txt></p>
+        <a class="btn btn--light" href="conta.html#pedidos">Ver meus pedidos</a>
+      </div>
+    </div>
+  </main>
+
+  <!-- data/produtos.js: só a semente do modo demo do api.js (produtos de exemplo) -->
+  <script src="../data/produtos.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/aero.js"></script>
+  <script src="js/asaas-demo.js"></script>
+</body>
+</html>
